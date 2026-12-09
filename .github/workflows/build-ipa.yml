@@ -21,6 +21,15 @@ jobs:
       - name: Generate Xcode project
         run: python3 tools/gen_project.py
 
+      - name: Validate content rule lists
+        run: |
+          mkdir -p build
+          swiftc -O tools/validate_rules.swift -framework WebKit -o build/validate_rules
+          build/validate_rules \
+            PersonalBrowser/Resources/rules/easylist.json \
+            PersonalBrowser/Resources/rules/easyprivacy.json \
+            PersonalBrowser/Resources/rules/easylist_cosmetic.json
+
       - name: List schemes
         run: xcodebuild -list -project PersonalBrowser.xcodeproj
 
