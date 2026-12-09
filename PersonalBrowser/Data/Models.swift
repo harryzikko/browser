@@ -46,6 +46,21 @@ struct PlaylistTrack: Codable, Identifiable, Hashable {
     var addedAt: Date = Date()
 }
 
+struct VideoProgress: Codable, Identifiable, Hashable {
+    var id: String { url }
+    var url: String
+    var pageURL: String
+    var title: String
+    var time: Double
+    var duration: Double
+    var updatedAt: Date = Date()
+
+    var fraction: Double {
+        guard duration > 0 else { return 0 }
+        return max(0, min(1, time / duration))
+    }
+}
+
 struct ClosedTabRecord: Identifiable, Hashable {
     let id = UUID()
     let title: String

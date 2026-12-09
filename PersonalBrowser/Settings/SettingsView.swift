@@ -111,6 +111,8 @@ struct SettingsView: View {
                         Text("1440p").tag(1440)
                         Text("2160p").tag(2160)
                     }
+                    Toggle("Tiếp tục xem video", isOn: $settings.videoResume)
+                    Toggle("Tự tải phụ đề", isOn: $settings.subtitlesEnabled)
                     Toggle("Tải bằng dữ liệu di động", isOn: $settings.downloadOnCellular)
                     Toggle("Ghép âm thanh và hình khi tải", isOn: $settings.autoMerge)
                 } header: {
@@ -139,6 +141,10 @@ struct SettingsView: View {
                     }
                     Button("Xoá cookie và dữ liệu trang", role: .destructive) {
                         confirmClearData = true
+                    }
+                    Button("Xoá tiến độ xem video", role: .destructive) {
+                        database.clearVideoProgress()
+                        browser.showToast("Đã xoá tiến độ xem")
                     }
                     HStack {
                         Text("Dung lượng tải xuống")

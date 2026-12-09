@@ -64,6 +64,16 @@ final class Tab: NSObject, ObservableObject, Identifiable {
 
         router.tab = self
         controller.tab = self
+        media.onProgress = { [weak self] event in
+            guard let self, !self.isPrivate else { return }
+            self.browser?.services.database.recordVideoProgress(
+                url: event.url,
+                pageURL: event.pageURL,
+                title: event.title,
+                time: event.time,
+                duration: event.duration
+            )
+        }
         isDesktopSite = settings.desktopSite
         nightMode = settings.nightMode
         webView.navigationDelegate = controller
@@ -205,6 +215,19 @@ final class Tab: NSObject, ObservableObject, Identifiable {
     func setAppBackground(_ background: Bool) {
         let flag = background ? "true" : "false"
         evaluate("window.__pbAppInBackground = \(flag);")
+    }
+
+    /// Asks the page detector to seek the active <video> to the last saved
+    /// position. The JS side retries for a few seconds because the player may
+    /// not exist yet when `didFinish` fires.
+    func restoreVideoProgress() {
+        guard settings.videoResume, !isPrivate else { return }
+        let page = webView.url?.absoluteString ?? urlString
+        guard let progress = AppServices.shared.database.progress(forPage: page),
+              progress.time > 5, progress.duration > 0 else { return }
+        let seconds = min(progress.time, progress.duration - 5)
+        let js = "setTimeout(function(){ if (window.__pbResumeVideo) { window.__pbResumeVideo(\(seconds)); } }, 1200);"
+        evaluate(js)
     }
 
     func applyContentBlocking(for host: String) {

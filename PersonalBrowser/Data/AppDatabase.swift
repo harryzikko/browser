@@ -10,9 +10,11 @@ final class AppDatabase: ObservableObject {
     @Published private(set) var speedDials: [SpeedDial] = []
     @Published private(set) var downloads: [DownloadedFile] = []
     @Published private(set) var playlist: [PlaylistTrack] = []
+    @Published private(set) var videoProgress: [VideoProgress] = []
 
     private let folder: URL
     private let historyLimit = 600
+    private let progressLimit = 300
 
     static let documentsDirectory: URL = {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -34,6 +36,7 @@ final class AppDatabase: ObservableObject {
         speedDials = load("speeddials.json", as: [SpeedDial].self) ?? []
         downloads = load("downloads.json", as: [DownloadedFile].self) ?? []
         playlist = load("playlist.json", as: [PlaylistTrack].self) ?? []
+        videoProgress = load("progress.json", as: [VideoProgress].self) ?? []
 
         if speedDials.isEmpty {
             speedDials = Self.defaultSpeedDials()
@@ -145,6 +148,34 @@ final class AppDatabase: ObservableObject {
     func removeFromPlaylist(_ track: PlaylistTrack) {
         playlist.removeAll { $0.id == track.id }
         save(playlist, "playlist.json")
+    }
+
+    // MARK: Video progress
+
+    func recordVideoProgress(url: String, pageURL: String, title: String,
+                             time: Double, duration: Double) {
+        guard !url.isEmpty, duration > 20, time > 3, time < duration - 4 else { return }
+        var entries = videoProgress
+        entries.removeAll { $0.url == url }
+        entries.insert(VideoProgress(url: url, pageURL: pageURL, title: title,
+                                     time: time, duration: duration), at: 0)
+        if entries.count > progressLimit { entries.removeLast(entries.count - progressLimit) }
+        videoProgress = entries
+        save(entries, "progress.json")
+    }
+
+    func progress(forSource url: String) -> VideoProgress? {
+        videoProgress.first { $0.url == url }
+    }
+
+    /// Most recent progress recorded for any video on a page.
+    func progress(forPage pageURL: String) -> VideoProgress? {
+        videoProgress.first { $0.pageURL == pageURL }
+    }
+
+    func clearVideoProgress() {
+        videoProgress = []
+        save(videoProgress, "progress.json")
     }
 
     // MARK: Helpers

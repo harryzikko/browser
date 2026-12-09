@@ -51,6 +51,8 @@ final class SettingsStore: ObservableObject {
         static let autoMerge = "pb.autoMerge"
         static let suggestions = "pb.suggestions"
         static let readerFontSize = "pb.readerFontSize"
+        static let videoResume = "pb.videoResume"
+        static let subtitlesEnabled = "pb.subtitlesEnabled"
     }
 
     private let defaults = UserDefaults.standard
@@ -112,6 +114,12 @@ final class SettingsStore: ObservableObject {
     @Published var readerFontSize: Int {
         didSet { defaults.set(readerFontSize, forKey: Key.readerFontSize) }
     }
+    @Published var videoResume: Bool {
+        didSet { defaults.set(videoResume, forKey: Key.videoResume) }
+    }
+    @Published var subtitlesEnabled: Bool {
+        didSet { defaults.set(subtitlesEnabled, forKey: Key.subtitlesEnabled) }
+    }
 
     init() {
         let d = UserDefaults.standard
@@ -143,5 +151,7 @@ final class SettingsStore: ObservableObject {
         autoMerge = bool(Key.autoMerge, true)
         suggestionsEnabled = bool(Key.suggestions, true)
         readerFontSize = int(Key.readerFontSize, 19)
+        videoResume = bool(Key.videoResume, true)
+        subtitlesEnabled = bool(Key.subtitlesEnabled, true)
     }
 }

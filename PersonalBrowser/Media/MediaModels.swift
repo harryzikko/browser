@@ -1,11 +1,20 @@
 import Foundation
 
+struct MediaSubtitle: Identifiable, Codable, Hashable {
+    var id: String { url }
+    var url: String
+    var label: String = "Phụ đề"
+    var lang: String = ""
+    var format: String = "vtt"
+}
+
 struct MediaSource: Identifiable, Codable, Hashable {
     var id: String { url }
     var url: String
     var title: String = ""
     var type: String = "video"
     var mimeType: String = ""
+    var quality: String = ""
     var audioUrl: String?
     var preferHlsAssembly: Bool = false
 
@@ -16,8 +25,10 @@ struct MediaSource: Identifiable, Codable, Hashable {
 
     var displayTitle: String {
         if !title.isEmpty { return title }
+        if !quality.isEmpty { return quality }
         if isHLS { return "HLS" }
-        return (url as NSString).pathExtension.uppercased()
+        let ext = (url as NSString).pathExtension.uppercased()
+        return ext.isEmpty ? "Nguồn" : ext
     }
 }
 
@@ -32,6 +43,8 @@ struct MediaItem: Identifiable, Codable, Hashable {
     var referer: String
     var duration: Double
     var time: Double
+    var poster: String = ""
+    var subtitles: [MediaSubtitle] = []
     var sources: [MediaSource]
     var updatedAt: Date
 

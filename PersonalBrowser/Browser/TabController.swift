@@ -66,6 +66,7 @@ final class TabController: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownl
         tab.media.reset()
         let title = tab.title.isEmpty ? (webView.url?.host ?? "") : tab.title
         AppServices.shared.database.recordVisit(url: webView.url?.absoluteString ?? "", title: title)
+        tab.restoreVideoProgress()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {

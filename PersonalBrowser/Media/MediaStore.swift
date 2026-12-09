@@ -3,11 +3,22 @@ import Combine
 
 /// Receives the payloads posted by `pb_media_detect.js` and keeps a
 /// deduplicated list of playable/downloadable media for one tab.
+struct ProgressEvent {
+    let url: String
+    let pageURL: String
+    let title: String
+    let time: Double
+    let duration: Double
+}
+
 final class MediaStore: ObservableObject {
     @Published private(set) var items: [MediaItem] = []
     @Published private(set) var lastEvent: String = ""
 
-    private let limit = 30
+    /// Raised for "progress" messages from `pb_media_detect.js`.
+    var onProgress: ((ProgressEvent) -> Void)?
+
+    private let limit = 40
 
     var isEmpty: Bool { items.isEmpty }
     var hasDownloadable: Bool { items.contains { !$0.sources.isEmpty } }
@@ -39,6 +50,15 @@ final class MediaStore: ObservableObject {
             if let elementId = payload["elementId"] as? String {
                 items.removeAll { $0.elementId == elementId }
             }
+        case "progress":
+            guard let url = payload["url"] as? String, !url.isEmpty else { return }
+            onProgress?(ProgressEvent(
+                url: url,
+                pageURL: payload["pageUrl"] as? String ?? "",
+                title: payload["title"] as? String ?? "",
+                time: doubleValue(payload["time"]),
+                duration: doubleValue(payload["duration"])
+            ))
         default:
             break
         }
@@ -73,6 +93,8 @@ final class MediaStore: ObservableObject {
                 referer: referer,
                 duration: doubleValue(raw["duration"]),
                 time: doubleValue(raw["time"]),
+                poster: (raw["poster"] as? String) ?? "",
+                subtitles: parseSubtitles(raw["subtitles"]),
                 sources: sources,
                 updatedAt: Date()
             )
@@ -121,8 +143,26 @@ final class MediaStore: ObservableObject {
                 title: (raw["title"] as? String) ?? "",
                 type: (raw["type"] as? String) ?? "video",
                 mimeType: (raw["mimeType"] as? String) ?? "",
+                quality: (raw["quality"] as? String) ?? "",
                 audioUrl: (raw["audioUrl"] as? String).flatMap { $0.isEmpty ? nil : $0 },
                 preferHlsAssembly: boolValue(raw["preferHlsAssembly"])
+            ))
+        }
+        return result
+    }
+
+    private func parseSubtitles(_ value: Any?) -> [MediaSubtitle] {
+        guard let array = value as? [[String: Any]] else { return [] }
+        var seen = Set<String>()
+        var result: [MediaSubtitle] = []
+        for raw in array {
+            guard let url = raw["url"] as? String, !url.isEmpty, !seen.contains(url) else { continue }
+            seen.insert(url)
+            result.append(MediaSubtitle(
+                url: url,
+                label: (raw["label"] as? String) ?? "Phụ đề",
+                lang: (raw["lang"] as? String) ?? "",
+                format: (raw["format"] as? String) ?? "vtt"
             ))
         }
         return result

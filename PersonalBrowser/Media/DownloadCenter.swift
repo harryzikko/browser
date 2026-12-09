@@ -204,6 +204,53 @@ final class DownloadCenter: NSObject, ObservableObject {
         }
     }
 
+    // MARK: Subtitles
+
+    /// Downloads a .vtt/.srt sidecar into the Downloads folder. Subtitle files
+    /// are small, so this bypasses the download task bookkeeping.
+    func downloadSubtitle(_ subtitle: MediaSubtitle,
+                          title: String,
+                          referer: String,
+                          privateMode: Bool) {
+        guard let url = URL(string: subtitle.url) else { return }
+        CookieBridge.cookies(for: url, privateMode: privateMode) { cookies in
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 30
+            request.setValue(CookieBridge.desktopUA, forHTTPHeaderField: "User-Agent")
+            if !referer.isEmpty { request.setValue(referer, forHTTPHeaderField: "Referer") }
+            if !cookies.isEmpty {
+                request.setValue(cookies.map { "\($0.name)=\($0.value)" }.joined(separator: "; "),
+                                 forHTTPHeaderField: "Cookie")
+            }
+            URLSession.shared.dataTask(with: request) { data, _, error in
+                guard let data, data.isEmpty == false, error == nil else {
+                    if let error {
+                        NSLog("[Subtitle] download failed: \(error.localizedDescription)")
+                    }
+                    return
+                }
+                let ext = subtitle.format.isEmpty ? "vtt" : subtitle.format.lowercased()
+                let base = TabController.sanitizedFileName(title.isEmpty ? "phu-de" : title)
+                let destination = TabController.uniqueDestination(
+                    in: AppDatabase.downloadsDirectory,
+                    fileName: "\(base).\(ext)")
+                do {
+                    try data.write(to: destination, options: .atomic)
+                    DispatchQueue.main.async {
+                        AppServices.shared.database.addDownload(DownloadedFile(
+                            title: "\(title) — \(subtitle.label)",
+                            fileName: destination.lastPathComponent,
+                            sourceURL: subtitle.url,
+                            sizeBytes: Int64(data.count),
+                            kind: ext))
+                    }
+                } catch {
+                    NSLog("[Subtitle] write failed: \(error.localizedDescription)")
+                }
+            }.resume()
+        }
+    }
+
     // MARK: Direct
 
     private func startDirect(item: MediaDownload, url: URL, headers: [String: String]) {

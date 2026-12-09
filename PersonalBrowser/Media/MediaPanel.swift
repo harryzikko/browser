@@ -41,7 +41,13 @@ struct MediaPanel: View {
                                              database: database,
                                              onPlay: { source in
                                                  if let url = URL(string: source.url) {
-                                                     playing = PlayTarget(url: url, title: item.title)
+                                                     playing = PlayTarget(
+                                                         url: url,
+                                                         title: item.title,
+                                                         subtitles: item.subtitles,
+                                                         referer: item.referer,
+                                                         resumeTime: database.progress(forSource: source.url)?.time ?? 0
+                                                     )
                                                  }
                                              })
                             }
@@ -100,6 +106,9 @@ struct PlayTarget: Identifiable {
     let id = UUID()
     let url: URL
     let title: String
+    var subtitles: [MediaSubtitle] = []
+    var referer: String? = nil
+    var resumeTime: Double = 0
 }
 
 private struct MediaItemRow: View {
@@ -112,10 +121,7 @@ private struct MediaItemRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: item.isAudio ? "waveform" : "play.rectangle.fill")
-                    .font(.system(size: 18))
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 24)
+                thumbnail
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.title)
@@ -131,6 +137,12 @@ private struct MediaItemRow: View {
                     }
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
+                    if let progress = resumeProgress {
+                        Label("Đã xem \(durationText(progress.time)) — chạm phát để xem tiếp",
+                              systemImage: "clock.arrow.circlepath")
+                            .font(.system(size: 10))
+                            .foregroundStyle(Theme.accent)
+                    }
                 }
 
                 Spacer(minLength: 0)
@@ -161,8 +173,80 @@ private struct MediaItemRow: View {
                     sourceRow(source)
                 }
             }
+
+            if !item.subtitles.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Phụ đề", systemImage: "captions.bubble")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    ForEach(item.subtitles) { subtitle in
+                        HStack(spacing: 8) {
+                            Text(subtitle.label)
+                                .font(.system(size: 11))
+                                .lineLimit(1)
+                            if !subtitle.lang.isEmpty {
+                                Text(subtitle.lang)
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 0)
+                            Button {
+                                downloads.downloadSubtitle(subtitle,
+                                                           title: item.title,
+                                                           referer: item.referer,
+                                                           privateMode: privateMode)
+                            } label: {
+                                Image(systemName: "arrow.down.circle")
+                                    .font(.system(size: 14))
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Tải phụ đề")
+                        }
+                    }
+                }
+                .padding(.leading, 34)
+            }
         }
         .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private var thumbnail: some View {
+        if !item.poster.isEmpty, let url = URL(string: item.poster) {
+            AsyncImage(url: url) { phase in
+                switch phase {
+                case .success(let image):
+                    image.resizable().scaledToFill()
+                case .failure:
+                    fallbackIcon
+                default:
+                    ZStack {
+                        Color(uiColor: .tertiarySystemFill)
+                        ProgressView().scaleEffect(0.6)
+                    }
+                }
+            }
+            .frame(width: 64, height: 40)
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        } else {
+            fallbackIcon
+        }
+    }
+
+    private var fallbackIcon: some View {
+        Image(systemName: item.isAudio ? "waveform" : "play.rectangle.fill")
+            .font(.system(size: 18))
+            .foregroundStyle(Theme.accent)
+            .frame(width: 24)
+    }
+
+    private var resumeProgress: VideoProgress? {
+        for source in item.sources {
+            if let progress = database.progress(forSource: source.url) {
+                return progress
+            }
+        }
+        return nil
     }
 
     private func sourceRow(_ source: MediaSource) -> some View {
@@ -281,34 +365,109 @@ struct DownloadRow: View {
 struct PlayerSheet: View {
     let url: URL
     let title: String
+    var subtitles: [MediaSubtitle] = []
+    var referer: String? = nil
+    var resumeTime: Double = 0
+
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var settings = AppServices.shared.settings
+    @ObservedObject private var database = AppServices.shared.database
+
+    @State private var cues: [SubtitleCue] = []
+    @State private var showSubtitles = true
+    @State private var loadedURL: String?
+    @State private var subtitleError: String?
+    @State private var loadingSubtitle = false
 
     var body: some View {
         NavigationStack {
-            PlayerRepresentable(url: url)
-                .ignoresSafeArea(edges: .bottom)
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Đóng") { dismiss() }
-                    }
+            SubtitlePlayerView(url: url,
+                               referer: referer,
+                               cues: cues,
+                               showSubtitles: showSubtitles && !cues.isEmpty,
+                               resumeTime: resumeTime) { seconds, duration in
+                database.recordVideoProgress(url: url.absoluteString,
+                                             pageURL: referer ?? "",
+                                             title: title,
+                                             time: seconds,
+                                             duration: duration)
+            }
+            .ignoresSafeArea(edges: .bottom)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    subtitleMenu
                 }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Đóng") { dismiss() }
+                }
+            }
+            .onAppear(perform: autoLoadSubtitle)
+            .alert("Phụ đề", isPresented: Binding(
+                get: { subtitleError != nil },
+                set: { if !$0 { subtitleError = nil } })) {
+                Button("OK", role: .cancel) { subtitleError = nil }
+            } message: {
+                Text(subtitleError ?? "")
+            }
         }
     }
-}
 
-private struct PlayerRepresentable: UIViewControllerRepresentable {
-    let url: URL
-
-    func makeUIViewController(context: Context) -> AVPlayerViewController {
-        let controller = AVPlayerViewController()
-        let player = AVPlayer(url: url)
-        controller.player = player
-        controller.allowsPictureInPicturePlayback = true
-        player.play()
-        return controller
+    @ViewBuilder
+    private var subtitleMenu: some View {
+        if subtitles.isEmpty {
+            Image(systemName: "captions.bubble")
+                .foregroundStyle(.secondary)
+        } else {
+            Menu {
+                if !cues.isEmpty {
+                    Button {
+                        showSubtitles.toggle()
+                    } label: {
+                        Label(showSubtitles ? "Tắt phụ đề" : "Bật phụ đề",
+                              systemImage: showSubtitles ? "captions.bubble.fill" : "captions.bubble")
+                    }
+                }
+                ForEach(subtitles) { subtitle in
+                    Button {
+                        load(subtitle)
+                    } label: {
+                        if subtitle.url == loadedURL {
+                            Label("\(subtitle.label) \(subtitle.lang)", systemImage: "checkmark")
+                        } else {
+                            Text("\(subtitle.label) \(subtitle.lang)")
+                        }
+                    }
+                }
+            } label: {
+                Image(systemName: (showSubtitles && !cues.isEmpty)
+                      ? "captions.bubble.fill" : "captions.bubble")
+            }
+        }
     }
 
-    func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {}
+    private func autoLoadSubtitle() {
+        guard cues.isEmpty, settings.subtitlesEnabled else { return }
+        let preferred = subtitles.first { $0.lang.lowercased().hasPrefix("vi") } ?? subtitles.first
+        if let preferred { load(preferred) }
+    }
+
+    private func load(_ subtitle: MediaSubtitle) {
+        guard !loadingSubtitle else { return }
+        loadingSubtitle = true
+        loadedURL = subtitle.url
+        SubtitleFetcher.load(subtitle, referer: referer) { result in
+            loadingSubtitle = false
+            switch result {
+            case .success(let list):
+                cues = list
+                showSubtitles = true
+            case .failure(let error):
+                cues = []
+                showSubtitles = false
+                subtitleError = "Không tải được phụ đề: \(error.localizedDescription)"
+            }
+        }
+    }
 }
