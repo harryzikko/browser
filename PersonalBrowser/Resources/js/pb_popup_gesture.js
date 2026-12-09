@@ -10,7 +10,7 @@
     if (now - last < 400) return;
     last = now;
     try {
-      window.webkit.messageHandlers.CCBRPopupGesture.postMessage(now);
+      window.webkit.messageHandlers.PBPopupGesture.postMessage(now);
     } catch (e) {}
   }
 

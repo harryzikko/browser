@@ -1,17 +1,12 @@
 import Foundation
 import WebKit
 
-/// Loads the harvested CocCoc scripts + our small helpers out of the app bundle
-/// and registers them on a fresh content controller.
+/// Loads the app's own JS helpers out of the app bundle and registers them on
+/// a fresh content controller. Every script here is written for this project.
 enum ScriptInjection {
     static let messageHandlerNames = [
-        "CCBRWKMediaAllFramesBridge",
-        "CCBRWKMediaMainFrameBridge",
-        "CCBRWKMediaPlaybackBridge",
-        "ccbrPlaybackSettings",
-        "CCBRWebFetchHandler",
-        "CCBRWebLogHandler",
-        "CCBRPopupGesture"
+        "PBMediaBridge",
+        "PBPopupGesture"
     ]
 
     static func install(into controller: WKUserContentController, settings: SettingsStore) {
@@ -34,17 +29,18 @@ enum ScriptInjection {
                                                   forMainFrameOnly: true))
         }
 
-        if settings.mediaDetection, let detector = script("ccbr_wk_media_candidate_detection_v3") {
+        if settings.mediaDetection, let detector = script("pb_media_detect") {
             controller.addUserScript(WKUserScript(source: detector,
                                                   injectionTime: .atDocumentStart,
                                                   forMainFrameOnly: false))
         }
 
-        if settings.youTubeBackgroundPlayback,
-           let background = script("ccbr_wk_media_youtube_background_playback_v2") {
+        if settings.youTubeBackgroundPlayback, let background = script("pb_youtube_background") {
+            // Injected into every frame: the script itself only arms on
+            // YouTube hosts, which covers embedded players too.
             controller.addUserScript(WKUserScript(source: background,
                                                   injectionTime: .atDocumentStart,
-                                                  forMainFrameOnly: true))
+                                                  forMainFrameOnly: false))
         }
     }
 

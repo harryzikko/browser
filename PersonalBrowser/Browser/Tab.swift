@@ -204,7 +204,7 @@ final class Tab: NSObject, ObservableObject, Identifiable {
     /// Drives the injected YouTube background-playback script.
     func setAppBackground(_ background: Bool) {
         let flag = background ? "true" : "false"
-        evaluate("window.__ccbrMediaAppInBackground = \(flag); window.__ccbrExternalAudioInterruption = false;")
+        evaluate("window.__pbAppInBackground = \(flag);")
     }
 
     func applyContentBlocking(for host: String) {
@@ -227,17 +227,15 @@ final class Tab: NSObject, ObservableObject, Identifiable {
 
     func handleScriptMessage(_ message: WKScriptMessage) {
         switch message.name {
-        case "CCBRWKMediaAllFramesBridge":
+        case "PBMediaBridge":
             media.ingest(message.body)
             if media.hasDownloadable {
                 objectWillChange.send()
             }
-        case "CCBRPopupGesture":
+        case "PBPopupGesture":
             if let number = message.body as? NSNumber {
                 lastGestureAt = number.doubleValue / 1000.0
             }
-        case "CCBRWebLogHandler":
-            NSLog("[Web] \(message.body)")
         default:
             break
         }

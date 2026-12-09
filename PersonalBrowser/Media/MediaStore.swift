@@ -1,8 +1,8 @@
 import Foundation
 import Combine
 
-/// Receives the CocCoc media detector payloads and keeps a deduplicated list of
-/// playable/downloadable media for one tab.
+/// Receives the payloads posted by `pb_media_detect.js` and keeps a
+/// deduplicated list of playable/downloadable media for one tab.
 final class MediaStore: ObservableObject {
     @Published private(set) var items: [MediaItem] = []
     @Published private(set) var lastEvent: String = ""

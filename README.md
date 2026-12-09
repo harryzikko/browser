@@ -6,10 +6,9 @@ chế độ tối, khoá Face ID. Chạy trên **WKWebView** — đúng như m�
 
 Đây là bản dựng lại hành vi từ bản RE `CocCoc 162.0.116` (xem `../REPORT.md`).
 Không có mã nguồn Cốc Cốc nào được dịch ngược — binary bị FairPlay mã hoá. Toàn bộ
-phần native ở đây là code mới; chỉ **script JS media** được tái dùng từ app gốc
-(`Resources/js/ccbr_wk_media_candidate_detection_v3.js`,
-`ccbr_wk_media_youtube_background_playback_v2.js`) — mang bản quyền Cốc Cốc,
-**chỉ dùng cá nhân, không phát hành**.
+native lẫn JS trong repo là code mới của dự án (`Resources/js/pb_*.js`); bản RE chỉ
+dùng để hiểu hành vi và định hình giao thức JS ↔ native. Không có script hay asset
+nào của Cốc Cốc nằm trong repo.
 
 ---
 
@@ -45,7 +44,7 @@ PersonalBrowser/
 │   ├── Media/                        # MediaStore, MediaPanel, DownloadCenter, HLSDownloader, MediaMuxer
 │   ├── Settings/                     # settings, history/bookmarks/downloads/playlist
 │   └── Resources/
-│       ├── js/                       # script harvest + helper tự viết
+│       ├── js/                       # script pb_* tự viết
 │       ├── rules/                    # ads_core.json, no_images.json, no_scripts.json
 │       ├── Assets.xcassets
 │       └── Info.plist
@@ -91,10 +90,13 @@ Chọn team ký của bạn → chạy trên máy thật (iOS 17+). Nếu chỉ 
 
 ## 4. Script media hoạt động thế nào
 
-1. `ScriptInjection` inject `ccbr_wk_media_candidate_detection_v3.js` vào **mọi frame**
-   tại `atDocumentStart`. Script hook `fetch`/XHR/DOM, gom candidate, gửi JSON string qua
-   `CCBRWKMediaAllFramesBridge`.
+1. `ScriptInjection` inject `pb_media_detect.js` vào **mọi frame** tại
+   `atDocumentStart`. Script gom candidate từ ba nguồn: phần tử `<video>/<audio>`
+   (kể cả `<source>` và `data-*` lazy), request `fetch`/XHR/`PerformanceObserver`,
+   và metadata trang (Open Graph, Twitter card, JSON-LD). Kết quả gửi dạng JSON
+   string qua handler `PBMediaBridge`.
 2. `MediaStore` nhận, dedupe theo `elementId` (hoặc hash URL), sắp xếp, publish.
+   Phần tử bị gỡ khỏi DOM được báo lại bằng `media_item_removed`.
 3. Nút nổi hiện số nguồn → mở `MediaPanel`. Mỗi item có nhiều `sources` (chất lượng).
 4. Tải:
    - MP4 trực tiếp → `URLSession` với header `Referer`, `User-Agent` và cookie đồng bộ từ `WKWebsiteDataStore`.
@@ -104,7 +106,9 @@ Chọn team ký của bạn → chạy trên máy thật (iOS 17+). Nếu chỉ 
      `MediaMuxer` tải đủ hai luồng rồi ghép bằng `AVMutableComposition` + `AVAssetExportSession`
      — passthrough (remux, không mất chất) trước, re-encode `AVAssetExportPresetHighestQuality`
      nếu codec không hợp MP4. Tắt bằng "Ghép âm thanh và hình khi tải" trong Cài đặt.
-5. YouTube phát nền: script v2 giả lập Page Visibility, inject ở main frame.
+5. YouTube phát nền: `pb_youtube_background.js` giả lập Page Visibility
+   (`hidden=false`, `visibilityState="visible"`) trong mọi frame YouTube, kèm
+   `AVAudioSession` + `UIBackgroundModes: audio` khi app ra nền.
 
 Giới hạn thực tế:
 - **DRM** (Netflix, Spotify, TV360, FPT Play gói DRM) — không tải được, đúng như mọi trình duyệt.
@@ -112,8 +116,10 @@ Giới hạn thực tế:
   Codec mà MP4 không chứa được (một số codec AV1/Opus lạ) sẽ re-encode; nếu vẫn không xuất được,
   app giữ phần hình và ghi cảnh báo thay vì báo lỗi chung.
 - HLS mã hoá `SAMPLE-AES` chưa hỗ trợ; `AES-128` thì có.
-- Script Cốc Cốc phụ thuộc cấu trúc site — site đổi là vỡ; thiết kế cho phép thay script
-  bằng bản mới (chỉ cần thay file trong `Resources/js` và build lại).
+- Script dò media là heuristic tự viết (đuôi file, content-type, metadata): URL không
+  có đuôi và không lộ content-type sẽ bị bỏ sót; video phát bằng MSE (`blob:`) như
+  YouTube không đưa ra link tải được. Site đổi cấu trúc thì cập nhật script trong
+  `Resources/js` rồi build lại.
 
 ---
 
@@ -149,7 +155,7 @@ python3 tools/abp2wkrules.py easylist.txt PersonalBrowser/Resources/rules/ads_co
 - Ghép A/V đã có bằng AVFoundation (`Media/MediaMuxer.swift`). Nếu cần codec ngoài MP4
   (AV1/Opus/AC-3, hoặc ghép có chọn khoảng thời gian) thì mới phải nhúng `ffmpeg-kit` fork.
 - Extension "Mở bằng", credential provider, share extension.
-- Đồng bộ tiến độ video (`ccbr_save_progress.js` chưa dùng), phụ đề (`ccbr_wk_media_subtitles_utils.js`).
+- Đồng bộ tiến độ video và phụ đề — chưa có, sẽ viết script `pb_*` mới.
 - Import dữ liệu Safari (HTML bookmarks).
 - Cập nhật script/rule từ URL riêng như Cốc Cốc (`ios_resources_info.json`) — hiện chỉ bundle.
 
@@ -157,6 +163,6 @@ python3 tools/abp2wkrules.py easylist.txt PersonalBrowser/Resources/rules/ads_co
 
 ## 8. Ghi chú pháp lý
 
-- Script trong `Resources/js` và một số asset harvest từ Cốc Cốc: **chỉ dùng cá nhân**,
-  không phân phối lại, không đăng App Store.
-- Phần code Swift và các script `pb_*` do dự án này viết, dùng thoải mái cho mục đích cá nhân.
+- Repo chỉ chứa code của dự án này: Swift, script `pb_*` và rule list tự soạn. Không
+  script/asset Cốc Cốc nào được phân phối; bản RE chỉ dùng để hiểu hành vi.
+- Tên tính năng và bố cục UX lấy cảm hứng từ Cốc Cốc; phần code thì không.

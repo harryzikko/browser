@@ -12,6 +12,7 @@ struct PersonalBrowserApp: App {
                 .environmentObject(browser)
                 .onAppear { browser.bootstrap() }
                 .onChange(of: scenePhase) { phase in
+                    browser.setAppInBackground(phase != .active)
                     if phase == .background,
                        AppServices.shared.settings.youTubeBackgroundPlayback {
                         // Keep WebKit media alive behind the lock screen / app switcher.
