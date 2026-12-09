@@ -77,6 +77,16 @@ struct RootView: View {
             if let query = value("q"), !query.isEmpty {
                 browser.openURLInCurrentTab(query)
             }
+        case "playlist":
+            if let target = value("url"), !target.isEmpty {
+                let title = value("title") ?? URL(string: target)?.host ?? target
+                browser.services.database.addToPlaylist(title: title,
+                                                        url: target,
+                                                        referer: nil,
+                                                        kind: "video",
+                                                        duration: 0)
+                browser.showToast("Đã thêm vào danh sách phát")
+            }
         default:
             if let target = value("url"), !target.isEmpty {
                 browser.openURLInCurrentTab(target)

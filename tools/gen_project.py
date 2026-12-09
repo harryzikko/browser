@@ -4,6 +4,10 @@
 Keeps the project file deterministic: every object ID is derived from a name,
 so regenerating after adding files produces a clean diff instead of churn.
 Run from the project folder:  python3 tools/gen_project.py
+
+Targets:
+  PersonalBrowser        SwiftUI app
+  ShareExtension         share/open/playlist action, embedded in the app
 """
 
 from __future__ import annotations
@@ -18,8 +22,14 @@ PROJECT = "PersonalBrowser.xcodeproj"
 PRODUCT = "PersonalBrowser.app"
 BUNDLE_ID = "com.example.personalbrowser"
 
+EXTENSION = "ShareExtension"
+EXTENSION_PRODUCT = "ShareExtension.appex"
+EXTENSION_BUNDLE_ID = BUNDLE_ID + ".ShareExtension"
+
 SOURCE_ROOT = os.path.join(ROOT, APP)
+EXTENSION_ROOT = os.path.join(ROOT, EXTENSION)
 INFO_PLIST = f"{APP}/Resources/Info.plist"
+EXTENSION_INFO = f"{EXTENSION}/Info.plist"
 RESOURCE_FOLDERS = [
     (f"{APP}/Resources/js", "js"),
     (f"{APP}/Resources/rules", "rules"),
@@ -32,9 +42,9 @@ def oid(name: str) -> str:
     return digest[:24]
 
 
-def collect_swift_files() -> list[str]:
+def collect_swift_files(root: str) -> list[str]:
     found = []
-    for base, _dirs, files in os.walk(SOURCE_ROOT):
+    for base, _dirs, files in os.walk(root):
         for name in sorted(files):
             if name.endswith(".swift"):
                 rel = os.path.relpath(os.path.join(base, name), ROOT).replace("\\", "/")
@@ -43,7 +53,8 @@ def collect_swift_files() -> list[str]:
 
 
 def build() -> str:
-    swift_files = collect_swift_files()
+    swift_files = collect_swift_files(SOURCE_ROOT)
+    extension_files = collect_swift_files(EXTENSION_ROOT)
     if not swift_files:
         sys.exit("no Swift sources found")
 
@@ -56,14 +67,25 @@ def build() -> str:
     main_group = oid("group:Main")
     sources_group = oid("group:Sources")
     resources_group = oid("group:Resources")
+    extension_group = oid("group:Extension")
     target_id = oid("target:PersonalBrowser")
     project_id = oid("project:PersonalBrowser")
     sources_phase = oid("phase:Sources")
     frameworks_phase = oid("phase:Frameworks")
     resources_phase = oid("phase:Resources")
+    embed_phase = oid("phase:EmbedExtensions")
     product_ref = oid("product:PersonalBrowser.app")
     project_config_list = oid("cfglist:project")
     target_config_list = oid("cfglist:target")
+
+    extension_target = oid("target:ShareExtension")
+    extension_product_ref = oid("product:ShareExtension.appex")
+    extension_config_list = oid("cfglist:extension")
+    extension_sources_phase = oid("phase:ExtensionSources")
+    extension_frameworks_phase = oid("phase:ExtensionFrameworks")
+    extension_resources_phase = oid("phase:ExtensionResources")
+    extension_dependency = oid("dependency:ShareExtension")
+    extension_proxy = oid("proxy:ShareExtension")
 
     # ---------------------------------------------------------------- sources
     source_build_ids: list[str] = []
@@ -77,11 +99,27 @@ def build() -> str:
             f'\t\t{build_id} = {{isa = PBXBuildFile; fileRef = {file_id}; }};')
         source_build_ids.append(build_id)
 
+    extension_build_ids: list[str] = []
+    for path in extension_files:
+        file_id = oid("file:" + path)
+        build_id = oid("build:" + path)
+        add("PBXFileReference", file_id,
+            f'\t\t{file_id} = {{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; '
+            f'path = "{path}"; sourceTree = SOURCE_ROOT; }};')
+        add("PBXBuildFile", build_id,
+            f'\t\t{build_id} = {{isa = PBXBuildFile; fileRef = {file_id}; }};')
+        extension_build_ids.append(build_id)
+
     # -------------------------------------------------------------- resources
     info_ref = oid("file:" + INFO_PLIST)
     add("PBXFileReference", info_ref,
         f'\t\t{info_ref} = {{isa = PBXFileReference; lastKnownFileType = text.plist.xml; '
         f'path = "{INFO_PLIST}"; sourceTree = SOURCE_ROOT; }};')
+
+    extension_info_ref = oid("file:" + EXTENSION_INFO)
+    add("PBXFileReference", extension_info_ref,
+        f'\t\t{extension_info_ref} = {{isa = PBXFileReference; lastKnownFileType = text.plist.xml; '
+        f'path = "{EXTENSION_INFO}"; sourceTree = SOURCE_ROOT; }};')
 
     resource_build_ids: list[str] = []
 
@@ -110,13 +148,20 @@ def build() -> str:
         f'\t\t{product_ref} = {{isa = PBXFileReference; explicitFileType = wrapper.application; '
         f'includeInIndex = 0; path = {PRODUCT}; sourceTree = BUILT_PRODUCTS_DIR; }};')
 
+    add("PBXFileReference", extension_product_ref,
+        f'\t\t{extension_product_ref} = {{isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; '
+        f'includeInIndex = 0; path = {EXTENSION_PRODUCT}; sourceTree = BUILT_PRODUCTS_DIR; }};')
+
     # ----------------------------------------------------------------- groups
     source_children = "".join(f"\t\t\t\t{oid('file:' + path)},\n" for path in swift_files)
+    extension_children = "".join(f"\t\t\t\t{oid('file:' + path)},\n" for path in extension_files)
+    extension_children += f"\t\t\t\t{extension_info_ref},\n"
     resources_children = f"\t\t\t\t{asset_ref},\n" + "".join(f"\t\t\t\t{f},\n" for f in folder_ref_ids)
 
     add("PBXGroup", main_group,
         f'\t\t{main_group} = {{isa = PBXGroup; children = (\n'
-        f'\t\t\t\t{sources_group},\n\t\t\t\t{resources_group},\n\t\t\t\t{products_group},\n'
+        f'\t\t\t\t{sources_group},\n\t\t\t\t{resources_group},\n\t\t\t\t{extension_group},\n'
+        f'\t\t\t\t{products_group},\n'
         f'\t\t\t); sourceTree = "<group>"; }};')
     add("PBXGroup", sources_group,
         f'\t\t{sources_group} = {{isa = PBXGroup; children = (\n{source_children}'
@@ -124,9 +169,13 @@ def build() -> str:
     add("PBXGroup", resources_group,
         f'\t\t{resources_group} = {{isa = PBXGroup; children = (\n{resources_children}'
         f'\t\t\t); name = Resources; sourceTree = "<group>"; }};')
+    add("PBXGroup", extension_group,
+        f'\t\t{extension_group} = {{isa = PBXGroup; children = (\n{extension_children}'
+        f'\t\t\t); name = ShareExtension; sourceTree = "<group>"; }};')
     add("PBXGroup", products_group,
         f'\t\t{products_group} = {{isa = PBXGroup; children = (\n'
-        f'\t\t\t\t{product_ref},\n\t\t\t); name = Products; sourceTree = "<group>"; }};')
+        f'\t\t\t\t{product_ref},\n\t\t\t\t{extension_product_ref},\n'
+        f'\t\t\t); name = Products; sourceTree = "<group>"; }};')
 
     # ---------------------------------------------------------------- phases
     def phase_body(phase_id: str, isa: str, ids: list[str]) -> str:
@@ -141,21 +190,53 @@ def build() -> str:
     add("PBXResourcesBuildPhase", resources_phase,
         phase_body(resources_phase, "PBXResourcesBuildPhase", resource_build_ids))
 
-    # ---------------------------------------------------------------- target
+    add("PBXSourcesBuildPhase", extension_sources_phase,
+        phase_body(extension_sources_phase, "PBXSourcesBuildPhase", extension_build_ids))
+    add("PBXFrameworksBuildPhase", extension_frameworks_phase,
+        phase_body(extension_frameworks_phase, "PBXFrameworksBuildPhase", []))
+    add("PBXResourcesBuildPhase", extension_resources_phase,
+        phase_body(extension_resources_phase, "PBXResourcesBuildPhase", []))
+
+    embed_build_id = oid("build:embed:ShareExtension")
+    add("PBXBuildFile", embed_build_id,
+        f'\t\t{embed_build_id} = {{isa = PBXBuildFile; fileRef = {extension_product_ref}; '
+        f'settings = {{ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }}; }};')
+    add("PBXCopyFilesBuildPhase", embed_phase,
+        f'\t\t{embed_phase} = {{isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; '
+        f'dstPath = ""; dstSubfolderSpec = 13; files = (\n\t\t\t\t{embed_build_id},\n'
+        f'\t\t\t); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; }};')
+
+    # ------------------------------------------------------------- dependency
+    add("PBXContainerItemProxy", extension_proxy,
+        f'\t\t{extension_proxy} = {{isa = PBXContainerItemProxy; containerPortal = {project_id}; '
+        f'proxyType = 1; remoteGlobalIDString = {extension_target}; remoteInfo = ShareExtension; }};')
+    add("PBXTargetDependency", extension_dependency,
+        f'\t\t{extension_dependency} = {{isa = PBXTargetDependency; target = {extension_target}; '
+        f'targetProxy = {extension_proxy}; }};')
+
+    # ---------------------------------------------------------------- targets
     add("PBXNativeTarget", target_id,
         f'\t\t{target_id} = {{isa = PBXNativeTarget; buildConfigurationList = {target_config_list}; '
-        f'buildPhases = (\n\t\t\t\t{sources_phase},\n\t\t\t\t{frameworks_phase},\n\t\t\t\t{resources_phase},\n'
-        f'\t\t\t); buildRules = (); dependencies = (); name = PersonalBrowser; productName = PersonalBrowser; '
+        f'buildPhases = (\n\t\t\t\t{sources_phase},\n\t\t\t\t{frameworks_phase},\n\t\t\t\t{resources_phase},\n\t\t\t\t{embed_phase},\n'
+        f'\t\t\t); buildRules = (); dependencies = (\n\t\t\t\t{extension_dependency},\n'
+        f'\t\t\t); name = PersonalBrowser; productName = PersonalBrowser; '
         f'productReference = {product_ref}; productType = "com.apple.product-type.application"; }};')
+
+    add("PBXNativeTarget", extension_target,
+        f'\t\t{extension_target} = {{isa = PBXNativeTarget; buildConfigurationList = {extension_config_list}; '
+        f'buildPhases = (\n\t\t\t\t{extension_sources_phase},\n\t\t\t\t{extension_frameworks_phase},\n\t\t\t\t{extension_resources_phase},\n'
+        f'\t\t\t); buildRules = (); dependencies = (); name = ShareExtension; productName = ShareExtension; '
+        f'productReference = {extension_product_ref}; productType = "com.apple.product-type.app-extension"; }};')
 
     add("PBXProject", project_id,
         f'\t\t{project_id} = {{isa = PBXProject; attributes = {{BuildIndependentTargetsInParallel = 1; '
         f'LastSwiftUpdateCheck = 1600; LastUpgradeCheck = 1600; TargetAttributes = {{'
-        f'{target_id} = {{CreatedOnToolsVersion = 16.0; }}; }}; }}; '
+        f'{target_id} = {{CreatedOnToolsVersion = 16.0; }}; '
+        f'{extension_target} = {{CreatedOnToolsVersion = 16.0; }}; }}; }}; '
         f'buildConfigurationList = {project_config_list}; compatibilityVersion = "Xcode 14.0"; '
         f'developmentRegion = vi; hasScannedForEncodings = 0; knownRegions = (en, vi, Base); '
         f'mainGroup = {main_group}; productRefGroup = {products_group}; projectDirPath = ""; '
-        f'projectRoot = ""; targets = (\n\t\t\t\t{target_id},\n\t\t\t); }};')
+        f'projectRoot = ""; targets = (\n\t\t\t\t{target_id},\n\t\t\t\t{extension_target},\n\t\t\t); }};')
 
     # ---------------------------------------------------------------- configs
     common_project = """\t\t\t\tALWAYS_SEARCH_USER_PATHS = NO;
@@ -245,11 +326,33 @@ def build() -> str:
 \t\t\t\tTARGETED_DEVICE_FAMILY = "1,2";
 """
 
+    extension_common = f"""\t\t\t\tAPPLICATION_EXTENSION_API_ONLY = YES;
+\t\t\t\tCODE_SIGN_STYLE = Automatic;
+\t\t\t\tCURRENT_PROJECT_VERSION = 1;
+\t\t\t\tGENERATE_INFOPLIST_FILE = NO;
+\t\t\t\tINFOPLIST_FILE = "{EXTENSION_INFO}";
+\t\t\t\tIPHONEOS_DEPLOYMENT_TARGET = 17.0;
+\t\t\t\tLD_RUNPATH_SEARCH_PATHS = (
+\t\t\t\t\t"$(inherited)",
+\t\t\t\t\t"@executable_path/Frameworks",
+\t\t\t\t\t"@executable_path/../../Frameworks",
+\t\t\t\t);
+\t\t\t\tMARKETING_VERSION = 1.0;
+\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = {EXTENSION_BUNDLE_ID};
+\t\t\t\tPRODUCT_NAME = "$(TARGET_NAME)";
+\t\t\t\tSKIP_INSTALL = YES;
+\t\t\t\tSUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+\t\t\t\tSWIFT_VERSION = 5.0;
+\t\t\t\tTARGETED_DEVICE_FAMILY = "1,2";
+"""
+
     config_entries = [
         (oid("cfg:project:Debug"), "Debug", project_debug),
         (oid("cfg:project:Release"), "Release", project_release),
         (oid("cfg:target:Debug"), "Debug", target_common),
         (oid("cfg:target:Release"), "Release", target_common),
+        (oid("cfg:extension:Debug"), "Debug", extension_common),
+        (oid("cfg:extension:Release"), "Release", extension_common),
     ]
     for cid, name, settings in config_entries:
         add("XCBuildConfiguration", cid,
@@ -264,6 +367,10 @@ def build() -> str:
         f'\t\t{target_config_list} = {{isa = XCConfigurationList; buildConfigurations = (\n'
         f'\t\t\t\t{oid("cfg:target:Debug")},\n\t\t\t\t{oid("cfg:target:Release")},\n'
         f'\t\t\t); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; }};')
+    add("XCConfigurationList", extension_config_list,
+        f'\t\t{extension_config_list} = {{isa = XCConfigurationList; buildConfigurations = (\n'
+        f'\t\t\t\t{oid("cfg:extension:Debug")},\n\t\t\t\t{oid("cfg:extension:Release")},\n'
+        f'\t\t\t); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; }};')
 
     ids = [o for _s, o, _b in objects]
     duplicate_ids = {i for i in ids if ids.count(i) > 1}
@@ -276,6 +383,8 @@ def build() -> str:
 
     ordered = [
         "PBXBuildFile",
+        "PBXContainerItemProxy",
+        "PBXCopyFilesBuildPhase",
         "PBXFileReference",
         "PBXFrameworksBuildPhase",
         "PBXGroup",
@@ -283,6 +392,7 @@ def build() -> str:
         "PBXProject",
         "PBXResourcesBuildPhase",
         "PBXSourcesBuildPhase",
+        "PBXTargetDependency",
         "XCBuildConfiguration",
         "XCConfigurationList",
     ]
@@ -382,7 +492,8 @@ def main() -> None:
         fh.write(WORKSPACE)
 
     print(f"wrote {PROJECT}")
-    print(f"  swift files: {len(collect_swift_files())}")
+    print(f"  app swift files: {len(collect_swift_files(SOURCE_ROOT))}")
+    print(f"  extension swift files: {len(collect_swift_files(EXTENSION_ROOT))}")
 
 
 if __name__ == "__main__":

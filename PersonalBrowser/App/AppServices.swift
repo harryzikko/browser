@@ -12,6 +12,7 @@ final class AppServices {
     let pinLock: PinLockManager
     let updater: ResourceUpdater
     let safeBrowsing: SafeBrowsing
+    let passwords: PasswordManager
 
     private init() {
         settings = SettingsStore()
@@ -21,5 +22,6 @@ final class AppServices {
         pinLock = PinLockManager()
         updater = ResourceUpdater()
         safeBrowsing = SafeBrowsing()
+        passwords = PasswordManager()
     }
 }
