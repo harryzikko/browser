@@ -54,6 +54,12 @@ final class PasswordManager: ObservableObject {
         }) {
             return
         }
+        if let current = pendingSave,
+           current.host == value,
+           current.username == username,
+           current.password == password {
+            return
+        }
         pendingSave = PendingCredential(host: value, username: username, password: password)
     }
 

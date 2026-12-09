@@ -139,10 +139,12 @@
       if (!target || !target.closest) { return; }
       var button = target.closest('button[type="submit"], input[type="submit"], [role="button"]');
       if (!button) { return; }
+      // Only treat clicks inside a real <form> as a submit. A generic
+      // role=button elsewhere on the page (show-password, CTA) must not
+      // offer to save a half-typed credential.
       var form = button.closest("form");
-      var field = form && form.querySelector
-        ? form.querySelector('input[type="password"]')
-        : passwordFields()[0];
+      if (!form) { return; }
+      var field = form.querySelector('input[type="password"]');
       if (field) { capture(form, field); }
     } catch (e) {}
   }, true);
