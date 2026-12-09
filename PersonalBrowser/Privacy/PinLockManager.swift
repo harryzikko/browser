@@ -4,6 +4,18 @@ import Combine
 
 /// App-level lock backed by Face ID / Touch ID / device passcode.
 final class PinLockManager: ObservableObject {
+    enum LockError: LocalizedError {
+        case unavailable(String)
+        case failed(String)
+
+        var errorDescription: String? {
+            switch self {
+            case .unavailable(let message), .failed(let message):
+                return message
+            }
+        }
+    }
+
     @Published private(set) var isLocked = false
 
     private var isAuthenticating = false
@@ -18,7 +30,7 @@ final class PinLockManager: ObservableObject {
         isLocked = true
     }
 
-    func unlock(completion: @escaping (Result<Void, String>) -> Void) {
+    func unlock(completion: @escaping (Result<Void, LockError>) -> Void) {
         guard !isAuthenticating else { return }
         isAuthenticating = true
 
@@ -32,7 +44,7 @@ final class PinLockManager: ObservableObject {
             // No passcode/biometrics configured — locking would brick the app.
             isAuthenticating = false
             isLocked = false
-            completion(.failure("Thiết bị chưa đặt mật khẩu hoặc Face ID. Hãy bật trong Cài đặt iOS."))
+            completion(.failure(.unavailable("Thiết bị chưa đặt mật khẩu hoặc Face ID. Hãy bật trong Cài đặt iOS.")))
             return
         }
 
@@ -45,7 +57,7 @@ final class PinLockManager: ObservableObject {
                     completion(.success(()))
                 } else {
                     let message = authError?.localizedDescription ?? "Xác thực thất bại"
-                    completion(.failure(message))
+                    completion(.failure(.failed(message)))
                 }
             }
         }

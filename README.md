@@ -112,7 +112,8 @@ Chọn team ký của bạn → chạy trên máy thật (iOS 17+). Nếu chỉ 
 
 Giới hạn thực tế:
 - **DRM** (Netflix, Spotify, TV360, FPT Play gói DRM) — không tải được, đúng như mọi trình duyệt.
-- Video có **âm thanh tách rời** (YouTube ≥720p, một số site) được ghép tự động bằng AVFoundation.
+- Video có **âm thanh tách rời** (HLS audio rendition, hoặc `audioUrl` riêng) được ghép
+  tự động bằng AVFoundation.
   Codec mà MP4 không chứa được (một số codec AV1/Opus lạ) sẽ re-encode; nếu vẫn không xuất được,
   app giữ phần hình và ghi cảnh báo thay vì báo lỗi chung.
 - HLS mã hoá `SAMPLE-AES` chưa hỗ trợ; `AES-128` thì có.

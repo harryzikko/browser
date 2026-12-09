@@ -100,7 +100,7 @@ struct LockScreenView: View {
             Button {
                 pinLock.unlock { result in
                     if case .failure(let error) = result {
-                        message = error
+                        message = error.localizedDescription
                     }
                 }
             } label: {

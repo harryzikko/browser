@@ -76,7 +76,9 @@ final class MediaMuxer {
         let videoAsset = AVURLAsset(url: videoURL)
         let audioAsset = AVURLAsset(url: audioURL)
 
-        if try await videoAsset.load(.hasProtectedContent) || (try await audioAsset.load(.hasProtectedContent)) {
+        let videoProtected = try await videoAsset.load(.hasProtectedContent)
+        let audioProtected = try await audioAsset.load(.hasProtectedContent)
+        if videoProtected || audioProtected {
             throw MuxError.protectedContent
         }
 
