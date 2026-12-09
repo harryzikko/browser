@@ -13,6 +13,7 @@ final class AppServices {
     let updater: ResourceUpdater
     let safeBrowsing: SafeBrowsing
     let passwords: PasswordManager
+    let youtubeResolver: YouTubeResolver
 
     private init() {
         settings = SettingsStore()
@@ -23,5 +24,6 @@ final class AppServices {
         updater = ResourceUpdater()
         safeBrowsing = SafeBrowsing()
         passwords = PasswordManager()
+        youtubeResolver = YouTubeResolver()
     }
 }

@@ -552,12 +552,39 @@
     return video && isFinite(video.currentTime) ? video.currentTime : 0;
   }
 
+  var youtubeRequested = Object.create(null);
+
+  function youtubeVideoIdFromUrl() {
+    try {
+      var url = new URL(location.href);
+      var fromQuery = url.searchParams.get("v");
+      if (fromQuery) { return fromQuery; }
+      var match = url.pathname.match(/^\/(?:shorts|embed|live|v)\/([\w-]{6,})/);
+      return match ? match[1] : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
   function adapterYouTube() {
     if (!hostMatches(YOUTUBE_HOST, location.href)) { return; }
     var response = youtubePlayerResponse();
+    var details = (response && response.videoDetails) || {};
+    var videoId = details.videoId || youtubeVideoIdFromUrl();
+
+    // SABR pages expose no direct URL in adaptiveFormats, and the muxed
+    // format is signatureCipher-only. Ask the native InnerTube resolver
+    // (IOS/ANDROID client) for playable URLs; retry after 90 s if it failed.
+    if (videoId) {
+      var requestedAt = Date.now();
+      if (!youtubeRequested[videoId] || requestedAt - youtubeRequested[videoId] > 90000) {
+        youtubeRequested[videoId] = requestedAt;
+        post({ type: "youtube_resolve", videoId: videoId });
+      }
+    }
+
     if (!response || !response.streamingData) { return; }
 
-    var details = response.videoDetails || {};
     var streaming = response.streamingData;
     var formats = (streaming.formats || []).concat(streaming.adaptiveFormats || []);
     var sources = [];
@@ -1153,6 +1180,13 @@
   ["loadedmetadata", "durationchange", "play", "playing", "loadstart"].forEach(function (name) {
     document.addEventListener(name, onMediaActivity, true);
   });
+  ["yt-navigate-finish", "yt-page-data-updated"].forEach(function (name) {
+    document.addEventListener(name, function () {
+      lastSignature = "";
+      schedule(200);
+    }, true);
+  });
+
   ["timeupdate", "pause", "seeked", "ended"].forEach(function (name) {
     document.addEventListener(name, function () { reportProgress(name !== "timeupdate"); }, true);
   });

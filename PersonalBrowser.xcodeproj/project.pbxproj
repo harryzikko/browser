@@ -35,6 +35,7 @@
 		05CB4690CA26E2ACE0DBCA97 = {isa = PBXBuildFile; fileRef = E74D500B429793ACA37BEAD6; };
 		10BB501F3FFED4A76F6A906F = {isa = PBXBuildFile; fileRef = 6AE598406EB8898347C05950; };
 		F9B91A109F24E653E28109DE = {isa = PBXBuildFile; fileRef = CED6B173C4F98F06F68391AB; };
+		8CF1807EFD49EC69C199D196 = {isa = PBXBuildFile; fileRef = 6FA8A0A9449EF2BC5DF1813B; };
 		7B60F4DC918F2AABAD5CF379 = {isa = PBXBuildFile; fileRef = B64EB0B98DF2B1186BE5B5BE; };
 		34E4BAFD0EF05AD79EE167EB = {isa = PBXBuildFile; fileRef = F4D178704924140595FC7FE8; };
 		A983F44EBC91333248B25049 = {isa = PBXBuildFile; fileRef = E2FB858C96F56AB2DB0919D5; };
@@ -90,6 +91,7 @@
 		E74D500B429793ACA37BEAD6 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalBrowser/Media/MediaPanel.swift"; sourceTree = SOURCE_ROOT; };
 		6AE598406EB8898347C05950 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalBrowser/Media/MediaStore.swift"; sourceTree = SOURCE_ROOT; };
 		CED6B173C4F98F06F68391AB = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalBrowser/Media/SubtitlePlayer.swift"; sourceTree = SOURCE_ROOT; };
+		6FA8A0A9449EF2BC5DF1813B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalBrowser/Media/YouTubeResolver.swift"; sourceTree = SOURCE_ROOT; };
 		B64EB0B98DF2B1186BE5B5BE = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalBrowser/Page/PageTools.swift"; sourceTree = SOURCE_ROOT; };
 		F4D178704924140595FC7FE8 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalBrowser/Page/ReaderMode.swift"; sourceTree = SOURCE_ROOT; };
 		E2FB858C96F56AB2DB0919D5 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalBrowser/Page/VoiceSearch.swift"; sourceTree = SOURCE_ROOT; };
@@ -152,6 +154,7 @@
 				E74D500B429793ACA37BEAD6,
 				6AE598406EB8898347C05950,
 				CED6B173C4F98F06F68391AB,
+				6FA8A0A9449EF2BC5DF1813B,
 				B64EB0B98DF2B1186BE5B5BE,
 				F4D178704924140595FC7FE8,
 				E2FB858C96F56AB2DB0919D5,
@@ -240,6 +243,7 @@
 				05CB4690CA26E2ACE0DBCA97,
 				10BB501F3FFED4A76F6A906F,
 				F9B91A109F24E653E28109DE,
+				8CF1807EFD49EC69C199D196,
 				7B60F4DC918F2AABAD5CF379,
 				34E4BAFD0EF05AD79EE167EB,
 				A983F44EBC91333248B25049,

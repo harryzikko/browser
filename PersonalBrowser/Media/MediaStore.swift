@@ -17,6 +17,8 @@ final class MediaStore: ObservableObject {
 
     /// Raised for "progress" messages from `pb_media_detect.js`.
     var onProgress: ((ProgressEvent) -> Void)?
+    /// Raised for "youtube_resolve": the page could not expose direct URLs.
+    var onYouTubeResolve: ((String) -> Void)?
 
     private let limit = 40
 
@@ -59,6 +61,10 @@ final class MediaStore: ObservableObject {
                 time: doubleValue(payload["time"]),
                 duration: doubleValue(payload["duration"])
             ))
+        case "youtube_resolve":
+            if let videoID = payload["videoId"] as? String, !videoID.isEmpty {
+                onYouTubeResolve?(videoID)
+            }
         default:
             break
         }
@@ -124,6 +130,48 @@ final class MediaStore: ObservableObject {
             }
             items = working
         }
+    }
+
+    /// Replaces the YouTube item with sources resolved by `YouTubeResolver`
+    /// (InnerTube IOS/ANDROID clients). The JS adapter still contributes the
+    /// item when it can, but SABR pages expose no direct URLs.
+    func ingestYouTube(_ result: YouTubeResolver.Result, referer: String) {
+        guard !result.sources.isEmpty else { return }
+        let itemID = "site-yt-\(result.videoID)"
+        let item = MediaItem(
+            id: itemID,
+            elementId: itemID,
+            type: "video",
+            title: result.title.isEmpty ? "YouTube" : result.title,
+            pageURL: referer,
+            frameId: "yt-native",
+            frameTitle: "",
+            referer: referer,
+            duration: result.duration,
+            time: 0,
+            poster: result.poster,
+            subtitles: result.subtitles,
+            sources: result.sources,
+            updatedAt: Date()
+        )
+
+        var working = items
+        if let index = working.firstIndex(where: { $0.id == itemID || $0.elementId == itemID }) {
+            working[index] = item
+        } else {
+            working.append(item)
+        }
+        working.sort { lhs, rhs in
+            let lhsOK = !lhs.sources.isEmpty
+            let rhsOK = !rhs.sources.isEmpty
+            if lhsOK != rhsOK { return lhsOK }
+            if lhs.type != rhs.type { return lhs.type == "video" }
+            return lhs.updatedAt > rhs.updatedAt
+        }
+        if working.count > limit {
+            working.removeLast(working.count - limit)
+        }
+        items = working
     }
 
     private func parseSources(_ value: Any?) -> [MediaSource] {

@@ -22,7 +22,7 @@ dùng để hiểu hành vi và định hình giao thức JS ↔ native.
 | Bảo vệ | EasyList 56.9k rule + EasyPrivacy 56.9k + 7.7k rule ẩn phần tử, khiên bật/tắt theo trang, allowlist, chặn popup (chỉ mở khi có chạm), chặn ảnh/script |
 | An toàn | cảnh báo trang lừa đảo/độc hại trước khi mở, danh sách cục bộ, được phép "vẫn tiếp tục" cho phiên hiện tại |
 | Lỗi | trang lỗi native theo từng nguyên nhân (mất mạng, DNS, timeout, chứng chỉ SSL…), thử lại / tìm trên web |
-| Media | dò video/audio **mọi frame**, adapter YouTube / TikTok / Facebook / Instagram / X / Vimeo, dò request mạng + JSON script, panel native, thumbnail, chọn chất lượng, tải MP4, tải HLS (ghép segment, giải mã AES-128), ghép audio+video bằng AVFoundation, phụ đề WebVTT/SRT, lưu & tiếp tục tiến độ xem |
+| Media | dò video/audio **mọi frame**, adapter YouTube (InnerTube IOS/ANDROID + HLS dự phòng) / TikTok / Facebook / Instagram / X / Vimeo, dò request mạng + JSON script, panel native, thumbnail, chọn chất lượng, tải MP4, tải HLS (ghép segment, giải mã AES-128), ghép audio+video bằng AVFoundation, phụ đề WebVTT/SRT, lưu & tiếp tục tiến độ xem |
 | Đọc | chế độ đọc trích DOM, chỉnh cỡ chữ, chế độ tối có re-invert ảnh/video |
 | Bảo mật | khoá app bằng Face ID / mật khẩu máy, tab ẩn danh `nonPersistent`, kho mật khẩu trong Keychain + tự điền form đăng nhập sau khi xác thực thiết bị |
 | Dữ liệu | lịch sử, dấu trang, tải xuống, danh sách phát, tiến độ xem — JSON cục bộ; nhập dấu trang HTML từ Safari/Chrome |
@@ -120,25 +120,32 @@ Project có hai target: app và `ShareExtension` (embed tự động).
      (`playable_url`, `browser_native_*`, `hd_src`/`sd_src`), Instagram
      (`video_versions`), X/Twitter (`video.twimg.com` variants), Vimeo
      (`playerConfig.request.files`); fallback quét JSON/script cho mọi URL media.
-3. `MediaStore` nhận JSON, dedupe, sắp xếp, thêm thumbnail và phụ đề.
-4. Tải:
+3. **YouTube**: trang web hiện dùng SABR — `adaptiveFormats` không có `url`, còn
+   itag 18 chỉ có `signatureCipher`. Vì vậy `adapterYouTube` báo video id về native;
+   `YouTubeResolver` gọi InnerTube (`/youtubei/v1/player`) bằng client **IOS**, fallback
+   **ANDROID**, nhận URL googlevideo trực tiếp (không cipher, không `n`) cho tới 4K và
+   `hlsManifestUrl` làm dự phòng. Đây là lý do bản trước không tải được YouTube.
+4. `MediaStore` nhận JSON, dedupe, sắp xếp, thêm thumbnail và phụ đề.
+5. Tải:
    - MP4 trực tiếp → `URLSession` với `Referer`, `User-Agent`, cookie từ `WKWebsiteDataStore`.
    - `m3u8` → `HLSDownloader`: chọn variant, tải segment, giải mã AES-128 (CommonCrypto),
      ghép `.ts`/`.mp4`; đọc thêm audio rendition nếu tách rời.
    - Video có `audioUrl` riêng (YouTube adaptive) → `MediaMuxer` ghép bằng
      `AVMutableComposition` + `AVAssetExportSession` (passthrough trước, re-encode sau).
-5. YouTube phát nền: `pb_youtube_background.js` giả lập Page Visibility + `AVAudioSession`
+6. YouTube phát nền: `pb_youtube_background.js` giả lập Page Visibility + `AVAudioSession`
    + `UIBackgroundModes: audio`.
-6. Tiến độ: script báo `{type:"progress"}` mỗi ~4 s; app lưu theo URL/trang và gọi
+7. Tiến độ: script báo `{type:"progress"}` mỗi ~4 s; app lưu theo URL/trang và gọi
    `window.__pbResumeVideo(seconds)` khi mở lại. Player native cũng lưu vị trí.
-7. Phụ đề: `<track>` + request `.vtt`/`.srt` + caption track của YouTube; player phủ
+8. Phụ đề: `<track>` + request `.vtt`/`.srt` + caption track của YouTube; player phủ
    phụ đề lên video, tải sidecar `.vtt`/`.srt` về thư mục Downloads.
 
 Giới hạn thực tế:
 - **DRM** (Netflix, Spotify, TV360, FPT Play…) — không tải được, đúng như mọi trình duyệt.
 - URL ký sẵn của YouTube/Facebook/TikTok **hết hạn sau vài giờ**; tải ngay thì được.
-- Video MSE `blob:` không có link trực tiếp; adapter lấy từ JSON của trang, nếu trang đổi
-  cấu trúc thì phải cập nhật script (dùng mục 8, không cần build lại).
+- Site chỉ phát bằng MSE `blob:` mà JSON của trang không lộ URL (một số site ngoài
+  YouTube) vẫn không tải được. YouTube được xử lý riêng qua InnerTube.
+- Client IOS/ANDROID của YouTube là API không chính thức; YouTube đổi version/bot-check
+  là resolver có thể hỏng và phải cập nhật app (script JS không cứu được phần này).
 - HLS `SAMPLE-AES` chưa hỗ trợ; `AES-128` thì có.
 - Video chỉ có track hình + track tiếng tách rời sẽ phát im tiếng khi bấm "Phát" trực tiếp
   trong panel (AVPlayer không tự ghép); tải xuống thì được ghép. Âm thanh trong trang vẫn đủ.
@@ -249,6 +256,8 @@ Cài đặt → "Cập nhật từ xa" → dán URL manifest HTTPS:
 - Notification service extension (dự án không có push backend).
 - Nhập thêm lịch sử Safari (chỉ file bookmark HTML có sẵn).
 - Adapter cho thêm site khi cấu trúc thay đổi (TikTok/Facebook hay đổi; cập nhật qua manifest).
+- YouTube InnerTube client version nằm trong `Media/YouTubeResolver.swift`; khi YouTube
+  chặn client cũ thì phải sửa version và build lại.
 - ffmpeg fork chỉ cần nếu muốn ghép codec ngoài MP4 (AV1/Opus/AC-3).
 
 ---

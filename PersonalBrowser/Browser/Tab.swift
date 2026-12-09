@@ -78,6 +78,9 @@ final class Tab: NSObject, ObservableObject, Identifiable {
                 duration: event.duration
             )
         }
+        media.onYouTubeResolve = { [weak self] videoID in
+            self?.resolveYouTube(videoID)
+        }
         isDesktopSite = settings.desktopSite
         nightMode = settings.nightMode
         webView.navigationDelegate = controller
@@ -235,6 +238,48 @@ final class Tab: NSObject, ObservableObject, Identifiable {
     func setAppBackground(_ background: Bool) {
         let flag = background ? "true" : "false"
         evaluate("window.__pbAppInBackground = \(flag);")
+    }
+
+    // MARK: YouTube
+
+    /// The page response now uses SABR and has no direct URLs, so the native
+    /// resolver asks InnerTube's IOS/ANDROID clients instead.
+    func resolveYouTube(_ videoID: String) {
+        guard settings.mediaDetection else { return }
+        AppServices.shared.youtubeResolver.resolve(videoID: videoID) { [weak self] result in
+            guard let self else { return }
+            guard let result else {
+                self.browser?.showToast("Không lấy được link tải YouTube")
+                return
+            }
+            self.media.ingestYouTube(result, referer: self.urlString)
+        }
+    }
+
+    /// Handles the watch/shorts/embed/live URL when the page script did not
+    /// post a video id (consent interstitial, slow player boot).
+    func resolveYouTubeFromCurrentPage() {
+        guard settings.mediaDetection,
+              let url = webView.url ?? URL(string: urlString),
+              let host = url.host?.lowercased(),
+              host.hasSuffix("youtube.com") || host.hasSuffix("youtube-nocookie.com") else {
+            return
+        }
+
+        var videoID = ""
+        if let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+           let value = components.queryItems?.first(where: { $0.name == "v" })?.value {
+            videoID = value
+        }
+        if videoID.isEmpty {
+            for prefix in ["/shorts/", "/embed/", "/live/", "/v/"] where url.path.hasPrefix(prefix) {
+                videoID = String(url.path.dropFirst(prefix.count).split(separator: "/").first ?? "")
+                break
+            }
+        }
+        if !videoID.isEmpty {
+            resolveYouTube(videoID)
+        }
     }
 
     /// Asks the page detector to seek the active <video> to the last saved
