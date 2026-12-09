@@ -112,6 +112,14 @@ struct SettingsView: View {
                     }
                     .disabled(updater.isUpdating ||
                               settings.updateURL.trimmingCharacters(in: .whitespaces).isEmpty)
+                    if updater.hasDownloadedResources {
+                        Button("Xoá bản tải về, dùng bản trong app", role: .destructive) {
+                            updater.revertAll()
+                            safeBrowsing.reload()
+                            adBlock.reload()
+                            browser.showToast("Đã quay về bản trong app")
+                        }
+                    }
                     Text(updater.statusText)
                         .font(.footnote)
                         .foregroundStyle(.secondary)

@@ -75,7 +75,7 @@
   ];
   var MAX_ITEMS = 40;
   var MAX_NETWORK = 80;
-  var MAX_SCRIPT_BYTES = 4 * 1024 * 1024;
+  var MAX_SCRIPT_BYTES = 2 * 1024 * 1024;
 
   var elementIds = new WeakMap();
   var elementCounter = 0;
@@ -372,7 +372,12 @@
 
   // ------------------------------------------------------- script scraping
 
+  var scriptCache = "";
+  var scriptCacheAt = 0;
+
   function scriptText() {
+    var now = Date.now();
+    if (scriptCache && now - scriptCacheAt < 5000) { return scriptCache; }
     var parts = [];
     var total = 0;
     var scripts = document.querySelectorAll("script:not([src])");
@@ -384,7 +389,9 @@
       total += text.length;
       if (total > MAX_SCRIPT_BYTES) { break; }
     }
-    return parts.join("\n");
+    scriptCache = parts.join("\n");
+    scriptCacheAt = now;
+    return scriptCache;
   }
 
   function addScriptUrls(text, matcher, list, cap) {
@@ -484,11 +491,13 @@
   }
 
   // JSON walker used by the TikTok / Instagram / Vimeo adapters.
-  function walkJson(root, visit, depth) {
+  function walkJson(root, visit, depth, budget) {
     depth = depth || 0;
-    if (!root || depth > 9) { return; }
+    budget = budget || { count: 0 };
+    if (!root || depth > 9 || budget.count > 20000) { return; }
+    budget.count += 1;
     if (Array.isArray(root)) {
-      for (var i = 0; i < root.length; i += 1) { walkJson(root[i], visit, depth + 1); }
+      for (var i = 0; i < root.length; i += 1) { walkJson(root[i], visit, depth + 1, budget); }
       return;
     }
     if (typeof root !== "object") { return; }
@@ -498,7 +507,7 @@
       if (typeof value === "string") {
         visit(key, value, root);
       } else if (value && typeof value === "object") {
-        walkJson(value, visit, depth + 1);
+        walkJson(value, visit, depth + 1, budget);
       }
     }
   }
@@ -694,7 +703,7 @@
     addScriptUrls(text, /"playable_url(?:_quality_hd)?"\s*:\s*"([^"]+)"/g, sources, 8);
     addScriptUrls(text, /"browser_native_(?:hd|sd)_url"\s*:\s*"([^"]+)"/g, sources, 8);
     addScriptUrls(text, /"(?:hd|sd)_src(?:_no_ratelimit)?"\s*:\s*"([^"]+)"/g, sources, 8);
-    addScriptUrls(text, /https?:\\?\/\\?\/[^"\\\s]+?fbcdn\.net[^"\\\s]*?\.mp4[^"\\\s]*/g, sources, 10);
+    addScriptUrls(text, /https?:\\?\/\\?\/[^"\s]+?fbcdn\.net[^"\s]*?\.mp4[^"\s]*/g, sources, 10);
 
     var stores = document.querySelectorAll("[data-store]");
     for (var i = 0; i < stores.length && i < 20; i += 1) {
@@ -734,7 +743,7 @@
 
     addScriptUrls(text, /"url"\s*:\s*"([^"]*video\.twimg\.com[^"]*\.mp4[^"]*)"/g, sources, 12);
     addScriptUrls(text, /"url"\s*:\s*"([^"]*video\.twimg\.com[^"]*\.m3u8[^"]*)"/g, sources, 4);
-    addScriptUrls(text, /(https?:\/\/video\.twimg\.com\/[^"\\\s]+?\.(?:mp4|m3u8)[^"\\\s]*)/g, sources, 12);
+    addScriptUrls(text, /(https?:\/\/video\.twimg\.com\/[^"\s]+?\.(?:mp4|m3u8)[^"\s]*)/g, sources, 12);
 
     addSiteItem("tw-" + hashUrl(location.href), pageTitle(), sources, {
       poster: pagePoster()
@@ -786,7 +795,7 @@
 
     var text = scriptText();
     addScriptUrls(text, /"progressive"\s*:\s*\[[^\]]{0,4000}?"url"\s*:\s*"([^"]+)"/g, sources, 8);
-    addScriptUrls(text, /https?:\\?\/\\?\/[^"\\\s]+?vimeocdn\.com[^"\\\s]*?\.(?:mp4|m3u8)[^"\\\s]*/g, sources, 8);
+    addScriptUrls(text, /https?:\\?\/\\?\/[^"\s]+?vimeocdn\.com[^"\s]*?\.(?:mp4|m3u8)[^"\s]*/g, sources, 8);
 
     addSiteItem("vm-" + hashUrl(location.href), title, sources, {
       duration: duration,

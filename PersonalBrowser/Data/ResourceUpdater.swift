@@ -205,6 +205,24 @@ final class ResourceUpdater: ObservableObject {
         }.resume()
     }
 
+    var hasDownloadedResources: Bool {
+        allowedJS.contains { ResourceStore.isUpdated(name: $0, ext: "js") }
+            || allowedRules.contains { ResourceStore.isUpdated(name: $0, ext: "json") }
+            || allowedLists.contains { ResourceStore.isUpdated(name: $0, ext: "txt") }
+    }
+
+    /// Removes every downloaded script/rule/list so the next launch uses the
+    /// copy shipped in the app bundle.
+    func revertAll() {
+        for name in allowedJS { ResourceStore.removeUpdate(name: name, ext: "js") }
+        for name in allowedRules { ResourceStore.removeUpdate(name: name, ext: "json") }
+        for name in allowedLists { ResourceStore.removeUpdate(name: name, ext: "txt") }
+        installedVersions.removeAll()
+        UserDefaults.standard.removeObject(forKey: metaKey)
+        ScriptInjection.invalidateCache()
+        statusText = "Đã quay về bản trong app"
+    }
+
     private func finish(_ text: String, completion: (() -> Void)?) {
         isUpdating = false
         statusText = text
