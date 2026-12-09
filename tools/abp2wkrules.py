@@ -180,6 +180,11 @@ def domains(value: str) -> tuple[list[str], list[str]]:
             continue
         if not re.match(r"^[a-z0-9.*_-]+$", host):
             continue
+        # WebKit only understands a single leading wildcard in a domain entry.
+        if host.startswith("*."):
+            host = "*" + host[2:]
+        if host.count("*") > 1 or host.endswith(".*"):
+            continue
         entry = host if host.startswith("*") or host.startswith(".") else "*" + host
         (exclude if negative else include).append(entry)
     return include, exclude
