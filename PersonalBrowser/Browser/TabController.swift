@@ -30,6 +30,14 @@ final class TabController: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownl
         }
 
         if navigationAction.targetFrame?.isMainFrame != false, let host = url.host {
+            if AppServices.shared.settings.safetyWarnings,
+               AppServices.shared.safeBrowsing.isUnsafe(host: host) {
+                tab?.blockedURL = url
+                tab?.safetyWarning = host
+                tab?.isLoading = false
+                decisionHandler(.cancel)
+                return
+            }
             tab?.applyContentBlocking(for: host)
         }
 
@@ -51,6 +59,8 @@ final class TabController: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownl
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         tab?.isLoading = true
         tab?.lastError = nil
+        tab?.lastErrorCode = nil
+        tab?.hasLoginForm = false
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
@@ -88,6 +98,7 @@ final class TabController: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownl
             return
         }
         tab?.lastError = error.localizedDescription
+        tab?.lastErrorCode = nsError.domain == NSURLErrorDomain ? nsError.code : nil
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

@@ -30,6 +30,10 @@ final class Tab: NSObject, ObservableObject, Identifiable {
     @Published var hasPage = false
     @Published var isStartPage = true
     @Published var lastError: String?
+    @Published var lastErrorCode: Int?
+    @Published var safetyWarning: String?
+    @Published var hasLoginForm = false
+    var blockedURL: URL?
     @Published var isDesktopSite = false
     @Published var nightMode = false
     @Published var lastGestureAt: TimeInterval = 0
@@ -156,7 +160,21 @@ final class Tab: NSObject, ObservableObject, Identifiable {
 
     func loadURL(_ url: URL) {
         lastError = nil
+        lastErrorCode = nil
         isStartPage = false
+        webView.load(URLRequest(url: url))
+    }
+
+    func dismissSafetyWarning() {
+        safetyWarning = nil
+        blockedURL = nil
+    }
+
+    func proceedPastSafetyWarning() {
+        guard let url = blockedURL else { return }
+        AppServices.shared.safeBrowsing.allowForSession(url.host ?? safetyWarning ?? "")
+        safetyWarning = nil
+        blockedURL = nil
         webView.load(URLRequest(url: url))
     }
 
@@ -190,6 +208,8 @@ final class Tab: NSObject, ObservableObject, Identifiable {
         hasPage = false
         isStartPage = true
         lastError = nil
+        lastErrorCode = nil
+        safetyWarning = nil
         progress = 0
         title = ""
         urlString = ""
@@ -259,9 +279,50 @@ final class Tab: NSObject, ObservableObject, Identifiable {
             if let number = message.body as? NSNumber {
                 lastGestureAt = number.doubleValue / 1000.0
             }
+        case "PBCredentialBridge":
+            handleCredentialMessage(message.body)
         default:
             break
         }
+    }
+
+    private func handleCredentialMessage(_ body: Any) {
+        guard let text = body as? String,
+              let data = text.data(using: .utf8),
+              let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return
+        }
+        let type = payload["type"] as? String ?? ""
+        let host = (payload["host"] as? String)?.lowercased()
+            ?? URL(string: urlString)?.host
+            ?? ""
+
+        switch type {
+        case "login-form":
+            if !hasLoginForm { hasLoginForm = true }
+        case "credentials":
+            guard settings.savePasswords, !isPrivate else { return }
+            let username = payload["username"] as? String ?? ""
+            let password = payload["password"] as? String ?? ""
+            guard !password.isEmpty else { return }
+            browser?.services.passwords.offerSave(host: host,
+                                                  username: username,
+                                                  password: password)
+        default:
+            break
+        }
+    }
+
+    /// Fills the visible login form through the injected helper.
+    func fillCredential(_ credential: SavedCredential) {
+        guard let username = Self.jsLiteral(credential.username),
+              let password = Self.jsLiteral(credential.password) else { return }
+        evaluate("window.__pbPasswordFill && window.__pbPasswordFill(\(username), \(password));")
+    }
+
+    private static func jsLiteral(_ value: String) -> String? {
+        guard let data = try? JSONEncoder().encode(value) else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 
     // MARK: Reader

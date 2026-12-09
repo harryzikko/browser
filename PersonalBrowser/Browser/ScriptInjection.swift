@@ -6,7 +6,8 @@ import WebKit
 enum ScriptInjection {
     static let messageHandlerNames = [
         "PBMediaBridge",
-        "PBPopupGesture"
+        "PBPopupGesture",
+        "PBCredentialBridge"
     ]
 
     static func install(into controller: WKUserContentController, settings: SettingsStore) {
@@ -31,6 +32,12 @@ enum ScriptInjection {
 
         if settings.mediaDetection, let detector = script("pb_media_detect") {
             controller.addUserScript(WKUserScript(source: detector,
+                                                  injectionTime: .atDocumentStart,
+                                                  forMainFrameOnly: false))
+        }
+
+        if let password = script("pb_password") {
+            controller.addUserScript(WKUserScript(source: password,
                                                   injectionTime: .atDocumentStart,
                                                   forMainFrameOnly: false))
         }

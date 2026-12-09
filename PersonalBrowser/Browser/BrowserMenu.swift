@@ -6,6 +6,7 @@ struct BrowserMenu: View {
     @ObservedObject private var settings = AppServices.shared.settings
     @ObservedObject private var database = AppServices.shared.database
     @ObservedObject private var adBlock = AppServices.shared.adBlock
+    @ObservedObject private var passwords = AppServices.shared.passwords
 
     @State private var shareURL: URL?
 
@@ -55,6 +56,13 @@ struct BrowserMenu: View {
                     row("bookmark", "Dấu trang") { open(.bookmarks) }
                     row("arrow.down.circle", "Tải xuống") { open(.downloads) }
                     row("music.note.list", "Danh sách phát") { open(.playlist) }
+                    if let tab, tab.hasLoginForm,
+                       let host = URL(string: tab.urlString)?.host,
+                       !passwords.credentials(for: host).isEmpty {
+                        row("key.fill", "Điền mật khẩu cho \(host)") { open(.passwords) }
+                    } else {
+                        row("key", "Mật khẩu") { open(.passwords) }
+                    }
                 }
 
                 Section {

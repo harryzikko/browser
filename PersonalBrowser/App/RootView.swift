@@ -5,6 +5,7 @@ struct RootView: View {
     @EnvironmentObject private var browser: BrowserState
     @ObservedObject private var settings = AppServices.shared.settings
     @ObservedObject private var pinLock = AppServices.shared.pinLock
+    @ObservedObject private var passwords = AppServices.shared.passwords
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -21,6 +22,9 @@ struct RootView: View {
         .animation(.easeInOut(duration: 0.2), value: pinLock.isLocked)
         .onAppear {
             if settings.appLockEnabled { pinLock.lockIfNeeded() }
+        }
+        .onOpenURL { url in
+            handleIncomingURL(url)
         }
         .onChange(of: scenePhase) { phase in
             switch phase {
@@ -47,6 +51,36 @@ struct RootView: View {
         .sheet(item: $browser.sheet) { sheet in
             SheetHost(sheet: sheet)
                 .environmentObject(browser)
+        }
+        .sheet(item: $passwords.pendingSave) { pending in
+            SavePasswordSheet(pending: pending, manager: passwords)
+        }
+    }
+
+    /// personalbrowser://open?url=…  and  personalbrowser://search?q=…
+    private func handleIncomingURL(_ url: URL) {
+        guard url.scheme?.lowercased() == "personalbrowser",
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return
+        }
+        let items = components.queryItems ?? []
+        func value(_ name: String) -> String? {
+            items.first { $0.name == name }?.value?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        switch components.host?.lowercased() {
+        case "open":
+            if let target = value("url"), !target.isEmpty {
+                browser.openInNewTab(target, privateMode: false, select: true)
+            }
+        case "search":
+            if let query = value("q"), !query.isEmpty {
+                browser.openURLInCurrentTab(query)
+            }
+        default:
+            if let target = value("url"), !target.isEmpty {
+                browser.openURLInCurrentTab(target)
+            }
         }
     }
 }
@@ -77,6 +111,9 @@ private struct SheetHost: View {
             PlaylistView()
         case .findInPage:
             FindInPageView()
+                .environmentObject(browser)
+        case .passwords:
+            PasswordListView()
                 .environmentObject(browser)
         }
     }

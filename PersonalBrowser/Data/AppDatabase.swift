@@ -90,6 +90,31 @@ final class AppDatabase: ObservableObject {
         save(bookmarks, "bookmarks.json")
     }
 
+    /// Merges an imported bookmark file; existing URLs are left untouched.
+    @discardableResult
+    func importBookmarks(_ items: [BookmarkImporter.Item]) -> (added: Int, skipped: Int) {
+        var seen = Set(bookmarks.map(\.url))
+        var added = 0
+        var skipped = 0
+        for item in items {
+            guard let scheme = URL(string: item.url)?.scheme?.lowercased(),
+                  scheme == "http" || scheme == "https" else {
+                skipped += 1
+                continue
+            }
+            if seen.contains(item.url) {
+                skipped += 1
+                continue
+            }
+            seen.insert(item.url)
+            bookmarks.append(Bookmark(url: item.url,
+                                      title: item.title.isEmpty ? item.url : item.title))
+            added += 1
+        }
+        if added > 0 { save(bookmarks, "bookmarks.json") }
+        return (added, skipped)
+    }
+
     // MARK: Speed dials
 
     func addSpeedDial(title: String, url: String) {

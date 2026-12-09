@@ -53,6 +53,10 @@ final class SettingsStore: ObservableObject {
         static let readerFontSize = "pb.readerFontSize"
         static let videoResume = "pb.videoResume"
         static let subtitlesEnabled = "pb.subtitlesEnabled"
+        static let updateURL = "pb.updateURL"
+        static let autoUpdateResources = "pb.autoUpdateResources"
+        static let safetyWarnings = "pb.safetyWarnings"
+        static let savePasswords = "pb.savePasswords"
     }
 
     private let defaults = UserDefaults.standard
@@ -120,6 +124,18 @@ final class SettingsStore: ObservableObject {
     @Published var subtitlesEnabled: Bool {
         didSet { defaults.set(subtitlesEnabled, forKey: Key.subtitlesEnabled) }
     }
+    @Published var updateURL: String {
+        didSet { defaults.set(updateURL, forKey: Key.updateURL) }
+    }
+    @Published var autoUpdateResources: Bool {
+        didSet { defaults.set(autoUpdateResources, forKey: Key.autoUpdateResources) }
+    }
+    @Published var safetyWarnings: Bool {
+        didSet { defaults.set(safetyWarnings, forKey: Key.safetyWarnings) }
+    }
+    @Published var savePasswords: Bool {
+        didSet { defaults.set(savePasswords, forKey: Key.savePasswords) }
+    }
 
     init() {
         let d = UserDefaults.standard
@@ -153,5 +169,9 @@ final class SettingsStore: ObservableObject {
         readerFontSize = int(Key.readerFontSize, 19)
         videoResume = bool(Key.videoResume, true)
         subtitlesEnabled = bool(Key.subtitlesEnabled, true)
+        updateURL = d.string(forKey: Key.updateURL) ?? ""
+        autoUpdateResources = bool(Key.autoUpdateResources, true)
+        safetyWarnings = bool(Key.safetyWarnings, true)
+        savePasswords = bool(Key.savePasswords, true)
     }
 }

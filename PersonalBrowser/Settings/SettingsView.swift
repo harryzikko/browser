@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @EnvironmentObject private var browser: BrowserState
@@ -8,9 +9,15 @@ struct SettingsView: View {
     @ObservedObject private var settings = AppServices.shared.settings
     @ObservedObject private var database = AppServices.shared.database
     @ObservedObject private var adBlock = AppServices.shared.adBlock
+    @ObservedObject private var updater = AppServices.shared.updater
+    @ObservedObject private var safeBrowsing = AppServices.shared.safeBrowsing
 
     @State private var confirmClearHistory = false
     @State private var confirmClearData = false
+    @State private var showBookmarkImporter = false
+    @State private var showPasswords = false
+    @State private var importMessage = ""
+    @State private var showImportResult = false
 
     var body: some View {
         NavigationStack {
@@ -39,6 +46,7 @@ struct SettingsView: View {
                     Toggle("Chặn cửa sổ bật lên", isOn: $settings.blockPopups)
                     Toggle("Chặn ảnh", isOn: $settings.blockImages)
                     Toggle("Chặn script", isOn: $settings.blockScripts)
+                    Toggle("Cảnh báo trang lừa đảo / độc hại", isOn: $settings.safetyWarnings)
                 } header: {
                     Text("Bảo vệ")
                 } footer: {
@@ -66,6 +74,12 @@ struct SettingsView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    HStack {
+                        Text("Danh sách cảnh báo")
+                        Spacer()
+                        Text("\(safeBrowsing.domainCount) tên miền")
+                            .foregroundStyle(.secondary)
+                    }
                     if ruleListsAreDownloaded {
                         Label("Đang dùng bộ luật tải về", systemImage: "arrow.down.circle")
                             .font(.footnote)
@@ -73,6 +87,38 @@ struct SettingsView: View {
                     }
                 } header: {
                     Text("Bộ luật chặn")
+                }
+
+                Section {
+                    HStack {
+                        Text("Manifest")
+                        Spacer()
+                        TextField("https://…", text: $settings.updateURL)
+                            .multilineTextAlignment(.trailing)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.URL)
+                            .foregroundStyle(.secondary)
+                    }
+                    Toggle("Tự kiểm tra khi mở app", isOn: $settings.autoUpdateResources)
+                    Button {
+                        checkUpdates()
+                    } label: {
+                        HStack {
+                            Text("Kiểm tra ngay")
+                            Spacer()
+                            if updater.isUpdating { ProgressView() }
+                        }
+                    }
+                    .disabled(updater.isUpdating ||
+                              settings.updateURL.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Text(updater.statusText)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("Cập nhật từ xa")
+                } footer: {
+                    Text("Manifest tải pb_*.js và bộ luật chặn mới. Script phải có SHA-256 khớp thì mới được ghi; script mới áp dụng cho tab mở sau, luật chặn được biên dịch lại ngay.")
                 }
 
                 if !adBlock.allowlist.isEmpty {
@@ -127,6 +173,8 @@ struct SettingsView: View {
                     Toggle("Khoá ứng dụng bằng Face ID / mật khẩu", isOn: $settings.appLockEnabled)
                     Toggle("Khoá khi có tab ẩn danh", isOn: $settings.lockPrivateTabs)
                     Toggle("Đóng tab khi app xuống nền", isOn: $settings.closeTabsOnExit)
+                    Toggle("Lưu mật khẩu khi đăng nhập", isOn: $settings.savePasswords)
+                    Button("Kho mật khẩu") { showPasswords = true }
                 }
 
                 Section("Dữ liệu") {
@@ -145,6 +193,11 @@ struct SettingsView: View {
                     Button("Xoá tiến độ xem video", role: .destructive) {
                         database.clearVideoProgress()
                         browser.showToast("Đã xoá tiến độ xem")
+                    }
+                    Button {
+                        showBookmarkImporter = true
+                    } label: {
+                        Label("Nhập dấu trang từ Safari / Chrome", systemImage: "square.and.arrow.down")
                     }
                     HStack {
                         Text("Dung lượng tải xuống")
@@ -190,6 +243,58 @@ struct SettingsView: View {
                 Button("Xoá dữ liệu", role: .destructive) { clearWebsiteData() }
                 Button("Huỷ", role: .cancel) {}
             }
+            .fileImporter(isPresented: $showBookmarkImporter,
+                          allowedContentTypes: [.html],
+                          allowsMultipleSelection: false) { result in
+                handleBookmarkImport(result)
+            }
+            .sheet(isPresented: $showPasswords) {
+                PasswordListView()
+                    .environmentObject(browser)
+            }
+            .alert("Nhập dấu trang", isPresented: $showImportResult) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(importMessage)
+            }
+        }
+    }
+
+    private func handleBookmarkImport(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            guard let data = try? Data(contentsOf: url) else {
+                importMessage = "Không đọc được tệp."
+                showImportResult = true
+                return
+            }
+            let html = String(data: data, encoding: .utf8)
+                ?? String(data: data, encoding: .isoLatin1)
+                ?? ""
+            let items = BookmarkImporter.parse(html: html)
+            guard !items.isEmpty else {
+                importMessage = "Không tìm thấy dấu trang nào trong tệp HTML."
+                showImportResult = true
+                return
+            }
+            let outcome = database.importBookmarks(items)
+            importMessage = "Đã nhập \(outcome.added) dấu trang, bỏ qua \(outcome.skipped)."
+            showImportResult = true
+        case .failure(let error):
+            importMessage = error.localizedDescription
+            showImportResult = true
+        }
+    }
+
+    private func checkUpdates() {
+        updater.check(urlString: settings.updateURL) {
+            guard updater.statusText.hasPrefix("Đã cập nhật") else { return }
+            AppServices.shared.safeBrowsing.reload()
+            adBlock.reload()
+            browser.showToast(updater.statusText)
         }
     }
 

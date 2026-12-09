@@ -10,6 +10,8 @@ final class AppServices {
     let adBlock: AdBlockManager
     let downloads: DownloadCenter
     let pinLock: PinLockManager
+    let updater: ResourceUpdater
+    let safeBrowsing: SafeBrowsing
 
     private init() {
         settings = SettingsStore()
@@ -17,5 +19,7 @@ final class AppServices {
         adBlock = AdBlockManager()
         downloads = DownloadCenter()
         pinLock = PinLockManager()
+        updater = ResourceUpdater()
+        safeBrowsing = SafeBrowsing()
     }
 }

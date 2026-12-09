@@ -47,6 +47,7 @@ final class AdBlockManager: ObservableObject {
 
     private var lists: [Category: WKContentRuleList] = [:]
     private var compiling = false
+    private var generation = 0
     private var pendingCompletions: [() -> Void] = []
     private let allowlistKey = "pb.adblock.allowlist"
 
@@ -96,6 +97,7 @@ final class AdBlockManager: ObservableObject {
             return
         }
         compiling = true
+        let runGeneration = generation
 
         guard let store = WKContentRuleListStore.default() else {
             compiling = false
@@ -138,6 +140,7 @@ final class AdBlockManager: ObservableObject {
             compile(category, resource: category.fileName) { [weak self] list in
                 guard let self else { return }
                 DispatchQueue.main.async {
+                    guard self.generation == runGeneration else { return }
                     if let list {
                         self.lists[category] = list
                         self.loadedCategories.insert(category.rawValue)
@@ -150,7 +153,7 @@ final class AdBlockManager: ObservableObject {
                             // rejects; fall back to the small built-in list so
                             // the shield is never silently off.
                             if self.lists[.ads] == nil {
-                                self.compileFallbackAds(store: store)
+                                self.compileFallbackAds(store: store, generation: runGeneration)
                             }
                             self.onListsChanged?()
                             completion?()
@@ -166,17 +169,31 @@ final class AdBlockManager: ObservableObject {
         }
     }
 
-    private func compileFallbackAds(store: WKContentRuleListStore) {
+    /// Re-reads every rule file and recompiles. Used after the updater installs
+    /// a new EasyList; the old generation's in-flight compiles are ignored.
+    func reload(completion: (() -> Void)? = nil) {
+        generation += 1
+        lists.removeAll()
+        loadedCategories.removeAll()
+        lastError = nil
+        isReady = false
+        compiling = false
+        pendingCompletions.removeAll()
+        compile(completion: completion)
+    }
+
+    private func compileFallbackAds(store: WKContentRuleListStore, generation runGeneration: Int) {
         guard let data = ResourceStore.data(name: "ads_core", ext: "json", bundleSubdir: "rules"),
               let encoded = String(data: data, encoding: .utf8) else { return }
         let hash = String(ResourceStore.sha256(data).prefix(12))
         store.compileContentRuleList(forIdentifier: "pb.rule.ads.fallback.\(hash)",
                                      encodedContentRuleList: encoded) { [weak self] list, error in
             DispatchQueue.main.async {
+                guard let self, self.generation == runGeneration else { return }
                 if let list {
-                    self?.lists[.ads] = list
-                    self?.loadedCategories.insert(Category.ads.rawValue)
-                    self?.onListsChanged?()
+                    self.lists[.ads] = list
+                    self.loadedCategories.insert(Category.ads.rawValue)
+                    self.onListsChanged?()
                 } else if let error {
                     NSLog("[AdBlock] fallback compile failed: \(error.localizedDescription)")
                 }

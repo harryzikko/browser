@@ -46,45 +46,26 @@ struct BrowserView: View {
             if tab.isShowingStartPage {
                 NewTabPage(tab: tab)
                     .transition(.opacity)
+            } else if let error = tab.lastError, !tab.hasPage {
+                ErrorPageView(tab: tab, message: error)
             } else {
                 WebViewContainer(webView: tab.webView)
                     .id(tab.id)
-
-                if let error = tab.lastError, !tab.hasPage {
-                    ErrorCard(message: error) {
-                        tab.reload()
-                    }
-                }
             }
 
             MediaBadge(tab: tab)
                 .padding(.trailing, 14)
                 .padding(.bottom, 14)
-        }
-    }
-}
 
-private struct ErrorCard: View {
-    let message: String
-    let retry: () -> Void
-
-    var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "wifi.exclamationmark")
-                .font(.system(size: 34))
-                .foregroundStyle(.secondary)
-            Text("Không tải được trang")
-                .font(.headline)
-            Text(message)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button("Thử lại", action: retry)
-                .buttonStyle(.borderedProminent)
+            if let host = tab.safetyWarning {
+                SafetyWarningView(host: host,
+                                  onBack: { tab.dismissSafetyWarning() },
+                                  onContinue: { tab.proceedPastSafetyWarning() })
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .transition(.opacity)
+                    .zIndex(8)
+            }
         }
-        .padding(24)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .padding(32)
     }
 }
 

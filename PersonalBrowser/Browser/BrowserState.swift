@@ -3,7 +3,7 @@ import SwiftUI
 import Combine
 
 enum BrowserSheet: String, Identifiable {
-    case menu, media, history, bookmarks, downloads, reader, playlist, findInPage
+    case menu, media, history, bookmarks, downloads, reader, playlist, findInPage, passwords
     var id: String { rawValue }
 }
 
@@ -40,6 +40,16 @@ final class BrowserState: ObservableObject {
         }
         services.adBlock.compile { [weak self] in
             self?.reapplyContentBlocking()
+        }
+
+        if services.settings.autoUpdateResources,
+           !services.settings.updateURL.trimmingCharacters(in: .whitespaces).isEmpty {
+            services.updater.check(urlString: services.settings.updateURL) { [weak self] in
+                guard let self,
+                      self.services.updater.statusText.hasPrefix("Đã cập nhật") else { return }
+                self.services.safeBrowsing.reload()
+                self.services.adBlock.reload()
+            }
         }
 
         if tabs.isEmpty {

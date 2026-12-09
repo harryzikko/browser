@@ -6,6 +6,7 @@ struct BrowserBottomBar: View {
     @EnvironmentObject private var browser: BrowserState
     @ObservedObject private var settings = AppServices.shared.settings
     @ObservedObject private var adBlock = AppServices.shared.adBlock
+    @ObservedObject private var passwords = AppServices.shared.passwords
 
     @StateObject private var suggestions = SuggestionProvider()
     @StateObject private var voice = VoiceSearchController()
@@ -108,6 +109,18 @@ struct BrowserBottomBar: View {
                 .accessibilityLabel("Xoá")
             }
 
+            if canFillPassword {
+                Button {
+                    browser.present(.passwords)
+                } label: {
+                    Image(systemName: "key.fill")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Theme.accent)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Điền mật khẩu đã lưu")
+            }
+
             Button {
                 voice.toggle()
             } label: {
@@ -192,6 +205,11 @@ struct BrowserBottomBar: View {
     private var isProtected: Bool {
         guard let host = currentHost else { return settings.blockAds }
         return adBlock.isProtecting(host: host, settings: settings)
+    }
+
+    private var canFillPassword: Bool {
+        guard let host = currentHost, tab.hasLoginForm else { return false }
+        return !passwords.credentials(for: host).isEmpty
     }
 
     @ViewBuilder
