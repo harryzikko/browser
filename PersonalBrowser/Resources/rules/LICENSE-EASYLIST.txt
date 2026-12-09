@@ -1,0 +1,9 @@
+easylist.json, easylist_cosmetic.json and easyprivacy.json are converted from
+EasyList and EasyPrivacy (https://easylist.to/), licensed under
+Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0)
+and GNU General Public License v3.0.
+
+They were converted to WebKit content-rule JSON by tools/abp2wkrules.py.
+The conversion is distributed under the same terms.
+
+PersonalBrowser itself is not affiliated with or endorsed by EasyList.

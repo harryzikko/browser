@@ -46,15 +46,21 @@ enum ScriptInjection {
 
     private static var cache: [String: String] = [:]
 
+    /// Reads the injected helper from the update directory first, then the
+    /// bundle. `ResourceUpdater` calls `invalidateCache()` after installing a
+    /// new script so tabs opened afterwards use it.
     static func script(_ name: String) -> String? {
         if let cached = cache[name] { return cached }
-        guard let url = Bundle.main.url(forResource: name, withExtension: "js", subdirectory: "js") else {
+        guard let contents = ResourceStore.text(name: name, ext: "js", bundleSubdir: "js") else {
             NSLog("[ScriptInjection] missing script \(name).js")
             return nil
         }
-        guard let contents = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         cache[name] = contents
         return contents
+    }
+
+    static func invalidateCache() {
+        cache.removeAll()
     }
 }
 

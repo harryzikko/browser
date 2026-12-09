@@ -23,6 +23,7 @@
 		C61586FB7970917CD478A83B = {isa = PBXBuildFile; fileRef = 858F671E595D00EB9AACD445; };
 		5F2FA285856EC26A288645A0 = {isa = PBXBuildFile; fileRef = 6DC51EC22138378095CCDE9F; };
 		1BD168667688E85D95120D48 = {isa = PBXBuildFile; fileRef = BEF4E20239017DD05E19BAB9; };
+		C687E7D613D38405A8B51B07 = {isa = PBXBuildFile; fileRef = DB097DD0E462AEEB7BA9B3DD; };
 		EC5EAB0E843FC4C0B0E1E59B = {isa = PBXBuildFile; fileRef = 1B6B281655C628700BB09368; };
 		9AEAA5FDF6CF0BE1999A43A4 = {isa = PBXBuildFile; fileRef = F82E1D58CAD0BB697B1F2C93; };
 		2F4B07EE6394CE2E3520647F = {isa = PBXBuildFile; fileRef = B57C96619F6CC102584CB5AE; };
@@ -59,6 +60,7 @@
 		858F671E595D00EB9AACD445 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalBrowser/Browser/TabGrid.swift"; sourceTree = SOURCE_ROOT; };
 		6DC51EC22138378095CCDE9F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalBrowser/Data/AppDatabase.swift"; sourceTree = SOURCE_ROOT; };
 		BEF4E20239017DD05E19BAB9 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalBrowser/Data/Models.swift"; sourceTree = SOURCE_ROOT; };
+		DB097DD0E462AEEB7BA9B3DD = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalBrowser/Data/ResourceStore.swift"; sourceTree = SOURCE_ROOT; };
 		1B6B281655C628700BB09368 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalBrowser/Data/SettingsStore.swift"; sourceTree = SOURCE_ROOT; };
 		F82E1D58CAD0BB697B1F2C93 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalBrowser/Media/DownloadCenter.swift"; sourceTree = SOURCE_ROOT; };
 		B57C96619F6CC102584CB5AE = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalBrowser/Media/HLSDownloader.swift"; sourceTree = SOURCE_ROOT; };
@@ -108,6 +110,7 @@
 				858F671E595D00EB9AACD445,
 				6DC51EC22138378095CCDE9F,
 				BEF4E20239017DD05E19BAB9,
+				DB097DD0E462AEEB7BA9B3DD,
 				1B6B281655C628700BB09368,
 				F82E1D58CAD0BB697B1F2C93,
 				B57C96619F6CC102584CB5AE,
@@ -173,6 +176,7 @@
 				C61586FB7970917CD478A83B,
 				5F2FA285856EC26A288645A0,
 				1BD168667688E85D95120D48,
+				C687E7D613D38405A8B51B07,
 				EC5EAB0E843FC4C0B0E1E59B,
 				9AEAA5FDF6CF0BE1999A43A4,
 				2F4B07EE6394CE2E3520647F,

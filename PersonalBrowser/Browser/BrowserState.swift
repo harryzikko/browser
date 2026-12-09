@@ -35,13 +35,11 @@ final class BrowserState: ObservableObject {
         guard !didBootstrap else { return }
         didBootstrap = true
 
+        services.adBlock.onListsChanged = { [weak self] in
+            self?.reapplyContentBlocking()
+        }
         services.adBlock.compile { [weak self] in
-            guard let self else { return }
-            for tab in self.tabs {
-                if let host = URL(string: tab.urlString)?.host {
-                    tab.applyContentBlocking(for: host)
-                }
-            }
+            self?.reapplyContentBlocking()
         }
 
         if tabs.isEmpty {

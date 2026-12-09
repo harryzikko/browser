@@ -42,7 +42,37 @@ struct SettingsView: View {
                 } header: {
                     Text("Bảo vệ")
                 } footer: {
-                    Text("Bộ luật chặn dùng WKContentRuleList. Tắt chặn trên một trang bằng nút khiên trong menu.")
+                    Text("Bộ luật EasyList + EasyPrivacy chuyển sang WKContentRuleList. Nút khiên trên thanh công cụ tắt/bật chặn riêng cho từng trang.")
+                }
+
+                Section {
+                    HStack {
+                        Text("Bộ lọc đang dùng")
+                        Spacer()
+                        Text(adBlock.isReady ? "\(adBlock.totalRules) rule" : "Đang biên dịch…")
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Text("Nguồn")
+                        Spacer()
+                        Text("EasyList + EasyPrivacy")
+                            .foregroundStyle(.secondary)
+                    }
+                    if !adBlock.generated.isEmpty {
+                        HStack {
+                            Text("Cập nhật")
+                            Spacer()
+                            Text(adBlock.generated)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    if ruleListsAreDownloaded {
+                        Label("Đang dùng bộ luật tải về", systemImage: "arrow.down.circle")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Bộ luật chặn")
                 }
 
                 if !adBlock.allowlist.isEmpty {
@@ -169,6 +199,12 @@ struct SettingsView: View {
             DispatchQueue.main.async {
                 browser.showToast("Đã xoá dữ liệu trang")
             }
+        }
+    }
+
+    private var ruleListsAreDownloaded: Bool {
+        ["easylist", "easyprivacy", "easylist_cosmetic"].contains {
+            ResourceStore.isUpdated(name: $0, ext: "json")
         }
     }
 

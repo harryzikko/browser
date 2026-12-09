@@ -1,0 +1,35 @@
+{
+  "generated": "2026-12-09",
+  "lists": [
+    {
+      "file": "easylist.json",
+      "source": "EasyList",
+      "rules": 56926
+    },
+    {
+      "file": "easylist_cosmetic.json",
+      "source": "EasyList (element hiding)",
+      "rules": 7861
+    },
+    {
+      "file": "easyprivacy.json",
+      "source": "EasyPrivacy",
+      "rules": 56915
+    },
+    {
+      "file": "ads_core.json",
+      "source": "PersonalBrowser built-in",
+      "rules": 107
+    },
+    {
+      "file": "no_images.json",
+      "source": "PersonalBrowser built-in",
+      "rules": 1
+    },
+    {
+      "file": "no_scripts.json",
+      "source": "PersonalBrowser built-in",
+      "rules": 1
+    }
+  ]
+}

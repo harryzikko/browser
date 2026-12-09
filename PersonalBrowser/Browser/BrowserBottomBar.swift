@@ -5,6 +5,7 @@ struct BrowserBottomBar: View {
     @ObservedObject var tab: Tab
     @EnvironmentObject private var browser: BrowserState
     @ObservedObject private var settings = AppServices.shared.settings
+    @ObservedObject private var adBlock = AppServices.shared.adBlock
 
     @StateObject private var suggestions = SuggestionProvider()
     @StateObject private var voice = VoiceSearchController()
@@ -154,6 +155,8 @@ struct BrowserBottomBar: View {
                 tab.goToStartPage()
             }
 
+            shieldButton
+
             Spacer()
 
             Button {
@@ -177,6 +180,55 @@ struct BrowserBottomBar: View {
             }
         }
         .padding(.horizontal, 6)
+    }
+
+    // MARK: Shield
+
+    private var currentHost: String? {
+        guard !tab.isShowingStartPage, let host = URL(string: tab.urlString)?.host else { return nil }
+        return host
+    }
+
+    private var isProtected: Bool {
+        guard let host = currentHost else { return settings.blockAds }
+        return adBlock.isProtecting(host: host, settings: settings)
+    }
+
+    @ViewBuilder
+    private var shieldButton: some View {
+        Button {
+            toggleShield()
+        } label: {
+            Image(systemName: shieldSymbol)
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(isProtected ? Theme.accent : Color.secondary)
+                .frame(width: 40, height: 34)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(currentHost == nil)
+        .opacity(currentHost == nil ? 0.28 : 1)
+        .accessibilityLabel(isProtected ? "Đang chặn quảng cáo" : "Chặn quảng cáo đang tắt")
+    }
+
+    private var shieldSymbol: String {
+        if !settings.blockAds { return "shield.slash" }
+        return isProtected ? "shield.lefthalf.filled" : "shield.slash"
+    }
+
+    private func toggleShield() {
+        guard let host = currentHost else { return }
+        if adBlock.isAllowed(host) {
+            adBlock.setAllowed(false, host: host)
+            browser.showToast("Đã bật chặn quảng cáo cho \(host)")
+        } else {
+            adBlock.setAllowed(true, host: host)
+            browser.showToast("Đã tắt chặn quảng cáo cho \(host)")
+        }
+        adBlock.apply(to: tab.webView.configuration.userContentController,
+                      host: host,
+                      settings: settings)
+        tab.reload()
     }
 
     private func toolbarButton(_ symbol: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
