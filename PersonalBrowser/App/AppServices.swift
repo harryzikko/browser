@@ -1,0 +1,21 @@
+import Foundation
+
+/// Single composition root. Everything is created once and shared; views read
+/// the services they care about and observe them directly with @ObservedObject.
+final class AppServices {
+    static let shared = AppServices()
+
+    let settings: SettingsStore
+    let database: AppDatabase
+    let adBlock: AdBlockManager
+    let downloads: DownloadCenter
+    let pinLock: PinLockManager
+
+    private init() {
+        settings = SettingsStore()
+        database = AppDatabase()
+        adBlock = AdBlockManager()
+        downloads = DownloadCenter()
+        pinLock = PinLockManager()
+    }
+}

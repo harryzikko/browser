@@ -1,0 +1,64 @@
+name: Build IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    name: Build unsigned IPA
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Generate Xcode project
+        run: python3 tools/gen_project.py
+
+      - name: List schemes
+        run: xcodebuild -list -project PersonalBrowser.xcodeproj
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project PersonalBrowser.xcodeproj \
+            -scheme PersonalBrowser \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package Payload
+        run: |
+          APP="build/DerivedData/Build/Products/Release-iphoneos/PersonalBrowser.app"
+          test -d "$APP"
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          cd build
+          zip -qry PersonalBrowser-unsigned.ipa Payload
+          ls -lh PersonalBrowser-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: PersonalBrowser-unsigned-ipa
+          path: build/PersonalBrowser-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Upload dSYMs
+        uses: actions/upload-artifact@v4
+        with:
+          name: PersonalBrowser-dsyms
+          path: build/DerivedData/Build/Products/Release-iphoneos
+          if-no-files-found: ignore
