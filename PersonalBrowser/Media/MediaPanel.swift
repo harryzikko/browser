@@ -94,6 +94,7 @@ struct MediaPanel: View {
                 .padding(.horizontal, 40)
             Button("Tải lại danh sách") {
                 media.reset()
+                tab.evaluate("window.__pbMediaDetector && window.__pbMediaDetector.flush();")
                 dismiss()
             }
             .buttonStyle(.bordered)

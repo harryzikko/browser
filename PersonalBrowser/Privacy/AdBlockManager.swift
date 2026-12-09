@@ -105,8 +105,11 @@ final class AdBlockManager: ObservableObject {
             return
         }
 
-        let primary: Set<Category> = [.ads, .noImages, .noScripts]
-        var primaryRemaining = primary.count
+        // Compile in two waves: ads + the small lists first so the shield is
+        // usable quickly, then the two large secondary lists. This keeps the
+        // peak memory of five 50k-rule parses off the launch path.
+        let primaryOrder: [Category] = [.ads, .noImages, .noScripts]
+        var primaryRemaining = primaryOrder.count
 
         func compile(_ category: Category, resource: String, completion: @escaping (WKContentRuleList?) -> Void) {
             guard let data = ResourceStore.data(name: resource, ext: "json", bundleSubdir: "rules"),
@@ -135,8 +138,7 @@ final class AdBlockManager: ObservableObject {
             }
         }
 
-        for category in Category.allCases {
-            let isPrimary = primary.contains(category)
+        for category in primaryOrder {
             compile(category, resource: category.fileName) { [weak self] list in
                 guard let self else { return }
                 DispatchQueue.main.async {
@@ -145,24 +147,34 @@ final class AdBlockManager: ObservableObject {
                         self.lists[category] = list
                         self.loadedCategories.insert(category.rawValue)
                     }
-                    if isPrimary {
-                        primaryRemaining -= 1
-                        if primaryRemaining == 0 {
-                            self.isReady = true
-                            // The big EasyList compile can fail on a rule WebKit
-                            // rejects; fall back to the small built-in list so
-                            // the shield is never silently off.
-                            if self.lists[.ads] == nil {
-                                self.compileFallbackAds(store: store, generation: runGeneration)
+                    primaryRemaining -= 1
+                    guard primaryRemaining == 0 else { return }
+
+                    self.isReady = true
+                    // The big EasyList compile can fail on a rule WebKit
+                    // rejects; fall back to the small built-in list so the
+                    // shield is never silently off.
+                    if self.lists[.ads] == nil {
+                        self.compileFallbackAds(store: store, generation: runGeneration)
+                    }
+                    self.onListsChanged?()
+                    completion?()
+                    let pending = self.pendingCompletions
+                    self.pendingCompletions.removeAll()
+                    pending.forEach { $0() }
+
+                    for secondary in [Category.cosmetic, .privacy] {
+                        compile(secondary, resource: secondary.fileName) { [weak self] list in
+                            guard let self else { return }
+                            DispatchQueue.main.async {
+                                guard self.generation == runGeneration else { return }
+                                if let list {
+                                    self.lists[secondary] = list
+                                    self.loadedCategories.insert(secondary.rawValue)
+                                }
+                                self.onListsChanged?()
                             }
-                            self.onListsChanged?()
-                            completion?()
-                            let pending = self.pendingCompletions
-                            self.pendingCompletions.removeAll()
-                            pending.forEach { $0() }
                         }
-                    } else {
-                        self.onListsChanged?()
                     }
                 }
             }

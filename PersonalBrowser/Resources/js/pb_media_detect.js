@@ -997,13 +997,13 @@
     }).join(";");
   }
 
-  function flush() {
+  function flush(force) {
     try {
       runAdapters();
       var items = collectItems();
       if (!items.length) { return; }
       var signature = signatureOf(items);
-      if (signature === lastSignature) { return; }
+      if (!force && signature === lastSignature) { return; }
       lastSignature = signature;
       post({
         type: "items",
@@ -1071,7 +1071,7 @@
   };
 
   window.__pbMediaDetector = {
-    flush: function () { schedule(0); },
+    flush: function () { flush(true); },
     snapshot: function () { try { return collectItems(); } catch (e) { return []; } }
   };
 

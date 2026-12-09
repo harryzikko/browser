@@ -147,7 +147,7 @@ Giới hạn thực tế:
 
 ## 5. Chặn quảng cáo
 
-- `Resources/rules/easylist.json` — 56.926 rule mạng từ **EasyList** (gồm `@@` exception,
+- `Resources/rules/easylist.json` — 56.925 rule mạng từ **EasyList** (gồm `@@` exception,
   `$domain=` → `if-domain`/`unless-domain`, `$third-party`).
 - `Resources/rules/easyprivacy.json` — 56.915 rule từ **EasyPrivacy** (tracker).
 - `Resources/rules/easylist_cosmetic.json` — 7.716 rule `##` ẩn phần tử, chỉ giữ rule
