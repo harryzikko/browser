@@ -107,7 +107,10 @@ def encode_filter_text(text: str) -> str:
         if ch == "*":
             pieces.append(".*")
         elif ch == "^":
-            pieces.append(r"([^a-zA-Z0-9_.%-]|$)")
+            # WebKit's content-rule regex engine rejects alternation
+            # ("Disjunctions are not supported yet"), so the "separator or
+            # end of URL" test becomes a required separator character.
+            pieces.append(r"[^a-zA-Z0-9_.%-]")
         else:
             pieces.append(escape_literal(ch))
     return "".join(pieces)
@@ -141,9 +144,14 @@ def abp_pattern_to_regex(pattern: str) -> str | None:
         tail = ""
         if rest.startswith("^"):
             rest = rest[1:]
-            tail = r"([/:?&#]|$)"
+            tail = r"[/:?&#]"
         body = encode_filter_text(rest)
-        return r"^https?://([^/]+\.)?" + escape_literal(host) + body + (tail if tail else r"(/|$)")
+        # A bare "||domain" must not match "domain.evil"; require a boundary
+        # character. A filter with a path needs no extra boundary because the
+        # url-filter is a substring match, exactly like ABP.
+        if not tail and not rest:
+            tail = r"[/:?&#]"
+        return r"^https?://([^/]+\.)?" + escape_literal(host) + body + tail
 
     body = encode_filter_text(pattern)
     if anchored_start:
